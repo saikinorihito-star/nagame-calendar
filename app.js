@@ -481,6 +481,7 @@
     setColorPalette(refs.recordPalette,recordColor,chooseRecordColor);
   }
   function closeRecordDay(){
+    releaseRecordBodyScrollLock();
     hideOverlay(refs.recordOverlay);
     editingRecordId=null;
   }
@@ -502,9 +503,39 @@
   }
   window.visualViewport?.addEventListener('resize',syncRecordViewport);
   window.addEventListener('resize',syncRecordViewport);
-  // 本文は固定サイズの入力枠の内側でスクロールする。
-  // 入力ごとの高さ変更や親シートの強制スクロールは行わない。
+
+  // iOSの日本語変換中、Safariがキャレットを表示するために
+  // textareaの親スクロールを動かすことがある。編集中は親の位置を固定する。
+  // 入力欄自身のscrollTopは触らず、長文編集・候補変換を妨げない。
+  let lockedRecordScrollTop=null;
+  function keepRecordScrollLocked(){
+    if(lockedRecordScrollTop===null)return;
+    if(recordScroll.scrollTop!==lockedRecordScrollTop){
+      recordScroll.scrollTop=lockedRecordScrollTop;
+    }
+  }
+  function lockRecordBodyScroll(){
+    if(refs.recordOverlay.classList.contains('hidden'))return;
+    if(lockedRecordScrollTop!==null)return;
+    // フォーカス開始時、入力欄の上端が見出しに隠れない位置へ一度だけ寄せる。
+    // 以降は日本語IMEで文字が変わっても親のスクロール位置を変更しない。
+    const viewTop=recordScroll.getBoundingClientRect().top+12;
+    const fieldTop=refs.recordBody.getBoundingClientRect().top;
+    if(fieldTop<viewTop){
+      recordScroll.scrollTop=Math.max(0,recordScroll.scrollTop-(viewTop-fieldTop));
+    }
+    lockedRecordScrollTop=recordScroll.scrollTop;
+    refs.recordOverlay.classList.add('record-body-typing');
+  }
+  function releaseRecordBodyScrollLock(){
+    lockedRecordScrollTop=null;
+    refs.recordOverlay.classList.remove('record-body-typing');
+  }
+  refs.recordBody.addEventListener('focus',lockRecordBodyScroll);
+  refs.recordBody.addEventListener('blur',releaseRecordBodyScrollLock);
+  recordScroll.addEventListener('scroll',keepRecordScrollLocked,{passive:true});
   function readRecord(id){
+    releaseRecordBodyScrollLock();
     const item=records.find(r=>r.id===id);if(!item)return;
     readingRecordId=id;editingRecordId=null;
     refs.recordForm.classList.add('hidden');el('recordReader').classList.remove('hidden');
@@ -515,6 +546,7 @@
   el('recordReadEditBottom').addEventListener('click',()=>editRecord(readingRecordId));
   el('recordReadNew').addEventListener('click',()=>{resetRecordForm();refs.recordTitle.focus();});
   function resetRecordForm(){
+    releaseRecordBodyScrollLock();
     readingRecordId=null;
     el('recordReader').classList.add('hidden');refs.recordForm.classList.remove('hidden');
     editingRecordId=null;

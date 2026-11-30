@@ -1522,6 +1522,16 @@ button:focus-visible,input:focus-visible,select:focus-visible {
   scroll-padding:16px;
   padding-bottom:calc(32px + env(safe-area-inset-bottom));
 }
+/* キーボード操作中は外側のリストを固定。本文は引き続き内部スクロール可能。 */
+#recordOverlay.record-body-typing .day-sheet-body {
+  overflow-y:hidden;
+  overscroll-behavior-y:none;
+  scroll-behavior:auto;
+}
+#recordOverlay.record-body-typing #recordBody {
+  overflow-y:auto;
+  touch-action:pan-y;
+}
 #recordTitle {
   height:56px;
   font-size:18px;
