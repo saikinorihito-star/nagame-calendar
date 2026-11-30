@@ -486,30 +486,24 @@
   }
   let readingRecordId=null;
   const recordScroll=refs.recordOverlay.querySelector('.day-sheet-body');
+  // キーボード表示で可視領域が変わるときだけシートの高さを調整する。
+  // visualViewportのscrollイベントでは再配置せず、入力中の上下の揺れを防ぐ。
+  let recordViewportFrame=0;
   function syncRecordViewport(){
-    const viewport=window.visualViewport;
-    refs.recordOverlay.style.setProperty('--record-viewport-height',(viewport?viewport.height:window.innerHeight)+'px');
-    refs.recordOverlay.style.setProperty('--record-viewport-top',(viewport?viewport.offsetTop:0)+'px');
-    requestAnimationFrame(sizeRecordBody);
+    if(recordViewportFrame)return;
+    recordViewportFrame=requestAnimationFrame(()=>{
+      recordViewportFrame=0;
+      const viewport=window.visualViewport;
+      const height=Math.round(viewport?viewport.height:window.innerHeight);
+      const top=Math.round(viewport?viewport.offsetTop:0);
+      if(height>0)refs.recordOverlay.style.setProperty('--record-viewport-height',height+'px');
+      refs.recordOverlay.style.setProperty('--record-viewport-top',top+'px');
+    });
   }
   window.visualViewport?.addEventListener('resize',syncRecordViewport);
-  window.visualViewport?.addEventListener('scroll',syncRecordViewport);
   window.addEventListener('resize',syncRecordViewport);
-  function sizeRecordBody(){
-    if(refs.recordForm.classList.contains('hidden'))return;
-    const scroll=recordScroll.scrollTop;
-    refs.recordBody.style.height='auto';
-    refs.recordBody.style.height=refs.recordBody.scrollHeight+'px';
-    recordScroll.scrollTop=scroll;
-  }
-  refs.recordBody.addEventListener('input',()=>{
-    sizeRecordBody();
-    if(document.activeElement===refs.recordBody&&refs.recordBody.selectionEnd===refs.recordBody.value.length){
-      const bottom=refs.recordBody.getBoundingClientRect().bottom;
-      const edge=recordScroll.getBoundingClientRect().bottom;
-      if(bottom>edge)recordScroll.scrollTop+=bottom-edge+12;
-    }
-  });
+  // 本文は固定サイズの入力枠の内側でスクロールする。
+  // 入力ごとの高さ変更や親シートの強制スクロールは行わない。
   function readRecord(id){
     const item=records.find(r=>r.id===id);if(!item)return;
     readingRecordId=id;editingRecordId=null;
@@ -523,7 +517,6 @@
   function resetRecordForm(){
     readingRecordId=null;
     el('recordReader').classList.add('hidden');refs.recordForm.classList.remove('hidden');
-    refs.recordBody.style.height='';
     editingRecordId=null;
     refs.recordForm.reset();
     refs.recordTitle.value='';
@@ -562,7 +555,6 @@
     if(id)readRecord(id);
     const body=refs.recordOverlay.querySelector('.day-sheet-body');
     if(body)body.scrollTop=0;
-    requestAnimationFrame(sizeRecordBody);
   }
   window.openCalendarRecordDate=(date)=>{
     if(screenMode!=='records')switchMode('records');
@@ -581,7 +573,6 @@
     refs.saveRecordBtn.textContent='変更を保存';
     refs.deleteRecordBtn.classList.remove('hidden');
     refs.cancelRecordEditBtn.classList.remove('hidden');
-    sizeRecordBody();
     refs.recordTitle.focus({preventScroll:true});
     refs.recordTitle.scrollIntoView({block:'center'});
   }

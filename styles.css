@@ -1528,9 +1528,13 @@ button:focus-visible,input:focus-visible,select:focus-visible {
   padding:14px;
 }
 #recordBody {
-  min-height:max(320px,48svh);
+  /* 入力文字数で枠の高さを変えず、入力位置を安定させる。 */
+  height:clamp(180px,36svh,280px);
+  min-height:0;
   max-height:none;
-  overflow-y:hidden;
+  overflow-y:auto;
+  overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;
   resize:none;
   font-size:18px;
   line-height:1.9;
