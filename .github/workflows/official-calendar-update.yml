@@ -59,6 +59,11 @@ jobs:
         with:
           path: '.'
 
+      # 公開用artifactの登録がGitHub APIへ反映される前にdeploy-pagesが
+      # 参照すると "Found 0 artifact(s)" となることがあるため反映を待つ。
+      - name: 公開ファイルの登録反映を待つ
+        run: sleep 20
+
       - name: カレンダーを公開・更新
         id: deployment
         uses: actions/deploy-pages@v4
