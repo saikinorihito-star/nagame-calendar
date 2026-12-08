@@ -234,6 +234,24 @@ def update_races():
         print('競馬日程に変更はありません')
 
 
+def sync_embedded_data():
+    """JSONと初回起動・オフライン用JSを同一内容・更新日時にする。"""
+    for key, global_name in (('holidays', 'HOLIDAYS'), ('races', 'RACES')):
+        doc = read_json(key + '.json')
+        def compact(value):
+            return json.dumps(value, ensure_ascii=False, separators=(',', ':'))
+        content = (
+            f'/* Generated from data/{key}.json by scripts/update_official_data.py; do not edit manually. */\n'
+            f'window.CALENDAR_{global_name}_UPDATED_AT = {compact(doc.get("updatedAt", ""))};\n'
+            f'window.CALENDAR_{global_name} = {compact(doc[key])};\n'
+        )
+        target = ROOT / (key + '.js')
+        if not target.exists() or target.read_text(encoding='utf-8') != content:
+            target.write_text(content, encoding='utf-8')
+            print(f'{target.name}をJSONと同期しました')
+
+
 if __name__ == '__main__':
     update_holidays()
     update_races()
+    sync_embedded_data()

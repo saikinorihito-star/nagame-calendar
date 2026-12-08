@@ -220,16 +220,16 @@
         <button type="button" class="secondary-btn refresh-data" id="refreshDataBtn">今すぐ日程を確認</button>
         <p class="notice">通信できない場合は、保存済みの日程を使用します。未公表の日付は推測して表示しません。自動更新には付属のGitHub Actions設定が必要です。</p>
         <p class="notice">公式資料：<a href="https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html" target="_blank" rel="noopener">内閣府（祝日）</a>／<a href="https://www.jra.go.jp/datafile/seiseki/replay/2026/g1.html" target="_blank" rel="noopener">JRA（中央GⅠ）</a>／<a href="https://www.jra.go.jp/datafile/seiseki/replay/jyusyo.html" target="_blank" rel="noopener">JRA（全重賞）</a>／<a href="https://www.keiba.go.jp/dirtgraderace/2026/rating/prerating/index.html" target="_blank" rel="noopener">地方競馬（GⅠ・JpnⅠ）</a></p>
-        <div class="settings-footer">ながめるカレンダー　v3.1</div>
+        <div class="settings-footer">ながめるカレンダー　v3.2</div>
       </div>
     </section>
   </div>
 
   <div class="overlay hidden" id="jumpOverlay" role="presentation"><div class="shade" data-close="jump"></div><section class="sheet jump-sheet" role="dialog" aria-modal="true" aria-labelledby="jumpHeading"><div class="sheet-grab" aria-hidden="true"></div><div class="sheet-header"><h2 id="jumpHeading">年月へ移動</h2><button type="button" class="close-btn" data-close="jump" aria-label="閉じる">×</button></div><form id="jumpForm" class="jump-body"><div class="jump-fields"><label>年<select id="jumpYear" class="select-input"></select></label><label>月<select id="jumpMonth" class="select-input"></select></label></div><button type="submit" class="save-btn">この月に移動</button></form></section></div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"><span id="toastText"></span><button id="undoBtn" class="undo-btn hidden" type="button">取り消す</button></div>
-  <script src="./holidays.js"></script>
-  <script src="./races.js?v=20261208-turf-graded"></script>
-  <script src="./app.js?v=20261208-turf-graded"></script>
+  <script src="./holidays.js?v=20261208-official-revision"></script>
+  <script src="./races.js?v=20261208-official-revision"></script>
+  <script src="./app.js?v=20261208-official-revision"></script>
   <script src="./market.js?v=20261208-sync-registration-fix"></script>
 </body>
 </html>

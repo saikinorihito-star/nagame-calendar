@@ -48,7 +48,19 @@
   let RACES = [...(window.CALENDAR_RACES || [])];
   const OFFICIAL_KEY = 'nagame-calendar-official-v2';
   const DISPLAY_KEY = 'nagame-calendar-display-v2';
-  let holidayRevision='', raceRevision='';
+  let holidayRevision=validRevision(window.CALENDAR_HOLIDAYS_UPDATED_AT), raceRevision=validRevision(window.CALENDAR_RACES_UPDATED_AT);
+  // 時刻表記をUTCに統一し、Zと+00:00などの違いによる逆転を防止。
+  function validRevision(value){
+    if(typeof value!=='string')return '';
+    const t=Date.parse(value);
+    return Number.isFinite(t)?new Date(t).toISOString():'';
+  }
+  function chooseOfficialData(current,currentRevision,incoming,incomingRevision,merge,preferIncomingOnTie=false){
+    const before=validRevision(currentRevision),next=validRevision(incomingRevision);
+    const incomingWins=next>before||(preferIncomingOnTie&&next===before);
+    // 新しい側が同じ年・区分を置き換える。古い側だけにある年・区分は保持。
+    return {data:incomingWins?merge(current,incoming):merge(incoming,current),revision:incomingWins?next:before};
+  }
   let display = {central:true,local:true,g2:true,g3:true};
   try {
     const flags=JSON.parse(localStorage.getItem(DISPLAY_KEY)||'{}');
@@ -57,12 +69,12 @@
     for(const k of ['g2','g3'])if(typeof flags[k]==='boolean')display[k]=flags[k];
     const old=JSON.parse(localStorage.getItem(OFFICIAL_KEY)||'{}');
     if(old.holidays && Object.keys(old.holidays).length>=30){
-      HOLIDAYS=mergeHolidayYears(HOLIDAYS,old.holidays);
-      holidayRevision=typeof old.holidayRevision==='string'?old.holidayRevision:'';
+      const selected=chooseOfficialData(HOLIDAYS,holidayRevision,old.holidays,old.holidayRevision,mergeHolidayYears);
+      HOLIDAYS=selected.data;holidayRevision=selected.revision;
     }
     if(Array.isArray(old.races) && old.races.length>=10){
-      RACES=mergeRaceYears(RACES,old.races);
-      raceRevision=typeof old.raceRevision==='string'?old.raceRevision:'';
+      const selected=chooseOfficialData(RACES,raceRevision,old.races,old.raceRevision,mergeRaceYears);
+      RACES=selected.data;raceRevision=selected.revision;
     }
   }catch(err){console.warn('表示設定の読込に失敗',err);}
   function mergeHolidayYears(previous,incoming){
@@ -81,7 +93,7 @@
   }
   function sameRaceData(a,b){
     if(a.length!==b.length)return false;
-    const key=x=>[x.date,x.category,x.name,x.venue,x.grade].join('\u0001');
+    const key=x=>[x.date,x.category,x.name,x.venue,x.grade,x.surface||''].join('\u0001');
     const left=a.map(key).sort(),right=b.map(key).sort();
     return left.every((k,i)=>k===right[i]);
   }
@@ -776,28 +788,22 @@
         const valid=Object.entries(h.value.holidays).every(([date,name])=>isRealDate(date)&&typeof name==='string'&&name.length<50);
         if(valid){
           fetched++;
-          const newRevision=typeof h.value.updatedAt==='string'?h.value.updatedAt:'';
-          if(newRevision>=holidayRevision){
-            const merged=mergeHolidayYears(HOLIDAYS,h.value.holidays);
-            if(!sameHolidayData(HOLIDAYS,merged)){
-              HOLIDAYS=merged;changed=true;cacheNeedsSave=true;
-            }
-            if(holidayRevision!==newRevision){holidayRevision=newRevision;cacheNeedsSave=true;}
+          const selected=chooseOfficialData(HOLIDAYS,holidayRevision,h.value.holidays,h.value.updatedAt,mergeHolidayYears,true);
+          if(!sameHolidayData(HOLIDAYS,selected.data)){
+            HOLIDAYS=selected.data;changed=true;cacheNeedsSave=true;
           }
+          if(holidayRevision!==selected.revision){holidayRevision=selected.revision;cacheNeedsSave=true;}
         }
       }
       if(r.status==='fulfilled' && r.value.version===1 && Array.isArray(r.value.races) && r.value.races.length>=10){
         const valid=r.value.races.every(x=>x&&isRealDate(x.date)&&typeof x.name==='string'&&x.name.length<90&&typeof x.venue==='string'&&x.venue.length<40&&(x.category==='central'||x.category==='local'||(x.category==='centralTurf'&&x.surface==='turf'&&['GⅡ','GⅢ'].includes(x.grade)))&&typeof x.grade==='string'&&x.grade.length<15);
         if(valid){
           fetched++;
-          const newRevision=typeof r.value.updatedAt==='string'?r.value.updatedAt:'';
-          if(newRevision>=raceRevision){
-            const merged=mergeRaceYears(RACES,r.value.races);
-            if(!sameRaceData(RACES,merged)){
-              RACES=merged;changed=true;cacheNeedsSave=true;
-            }
-            if(raceRevision!==newRevision){raceRevision=newRevision;cacheNeedsSave=true;}
+          const selected=chooseOfficialData(RACES,raceRevision,r.value.races,r.value.updatedAt,mergeRaceYears,true);
+          if(!sameRaceData(RACES,selected.data)){
+            RACES=selected.data;changed=true;cacheNeedsSave=true;
           }
+          if(raceRevision!==selected.revision){raceRevision=selected.revision;cacheNeedsSave=true;}
         }
       }
       if(cacheNeedsSave){

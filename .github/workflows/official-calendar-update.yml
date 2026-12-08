@@ -41,13 +41,16 @@ jobs:
       - name: 祝日とレースの公式日程を確認
         run: python scripts/update_official_data.py
 
+      - name: 日程のキャッシュ・表示ロジックを検証
+        run: node scripts/test_official_data.cjs
+
       - name: データに変更があればGitHubに記録
         run: |
-          git add data/holidays.json data/races.json
+          git add data/holidays.json data/races.json holidays.js races.js
           if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m '公式の祝日・G1競馬日程を更新'
+            git commit -m '公式の祝日・重賞日程と内蔵データを更新'
             git push
           fi
 
