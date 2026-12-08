@@ -420,17 +420,20 @@
   syncPanel.className='market-clipboard-help';
   const syncTitle=document.createElement('div');syncTitle.className='section-heading';syncTitle.textContent='株価の自動取り込み';
   const syncStatus=document.createElement('p');syncStatus.className='market-hint';syncStatus.setAttribute('role','status');
-  const syncInput=document.createElement('input');syncInput.type='password';syncInput.autocomplete='off';syncInput.spellcheck=false;
-  syncInput.className='record-body-input';syncInput.placeholder='本人専用の同期コード';syncInput.setAttribute('aria-label','本人専用の同期コード');
-  const syncConfig=document.createElement('div');syncConfig.className='hidden';
+  const syncInput=document.createElement('input');syncInput.type='text';syncInput.autocomplete='off';syncInput.autocapitalize='none';syncInput.spellcheck=false;syncInput.setAttribute('autocorrect','off');syncInput.setAttribute('enterkeyhint','done');
+  syncInput.className='record-body-input';syncInput.placeholder='本人専用の同期コードを貼り付け';syncInput.setAttribute('aria-label','本人専用の同期コード');Object.assign(syncInput.style,{fontSize:'16px',minHeight:'48px',height:'48px',maxHeight:'48px',width:'100%',boxSizing:'border-box'});
+  const syncConfig=document.createElement('form');syncConfig.className='hidden';syncConfig.noValidate=true;
   const makeSyncButton=label=>{const b=document.createElement('button');b.type='button';b.className='secondary-btn market-import-btn';b.textContent=label;return b;};
   const syncSet=makeSyncButton('同期コードを登録'),syncNow=makeSyncButton('今すぐ株価を同期'),syncForget=makeSyncButton('自動同期を解除'),syncToggle=makeSyncButton('自動同期の設定');
-  syncConfig.append(syncInput,syncSet,syncForget);
+  syncSet.type='submit';syncSet.style.minHeight='48px';
+  const syncHint=document.createElement('p');syncHint.className='market-hint';syncHint.textContent='コードを貼り付けるだけで登録・同期します。自動で始まらない場合は登録ボタンを押してください。';
+  const syncFeedback=document.createElement('p');syncFeedback.className='market-hint';syncFeedback.setAttribute('role','status');syncFeedback.setAttribute('aria-live','polite');
+  syncConfig.append(syncHint,syncInput,syncSet,syncFeedback,syncForget);
   syncPanel.append(syncTitle,syncStatus,syncNow,syncToggle,syncConfig);
   el('marketHistoryList').before(syncPanel);
   syncStatus.textContent=readSyncCode()?'自動同期を設定済み。起動時に確認します。':'未設定：本人専用の同期コードを登録してください。';
   syncToggle.addEventListener('click',()=>syncConfig.classList.toggle('hidden'));
-  let syncRunning=false,lastSyncAttempt=0,syncGeneration=0;
+  let syncRunning=false,lastSyncAttempt=0,syncGeneration=0,syncPending=false;
   async function fetchSyncRows(code){
     const all=[];let after='1900-01-01';
     for(let page=0;page<21;page++){
@@ -458,7 +461,8 @@
   async function syncMarket(force=false){
     const code=readSyncCode();
     if(!syncCodeValid(code)){syncStatus.textContent='未設定：本人専用の同期コードを登録してください。';return;}
-    if(syncRunning||!force&&Date.now()-lastSyncAttempt<300000)return;
+    if(syncRunning){if(force)syncPending=true;return;}
+    if(!force&&Date.now()-lastSyncAttempt<300000)return;
     if(loadError){syncStatus.textContent=loadError;return;}
     syncRunning=true;lastSyncAttempt=Date.now();const generation=syncGeneration;
     syncStatus.textContent='検証済みの終値を確認中…';syncNow.disabled=true;
@@ -468,16 +472,26 @@
       const added=mergeSyncRows(rows);
       syncStatus.textContent=added?added+'営業日分を自動登録しました。':'同期完了：新しい未登録データはありません。';
     }catch(err){if(generation===syncGeneration)syncStatus.textContent='同期できませんでした。既存の記録は保持しています。'+err.message;}
-    finally{syncRunning=false;syncNow.disabled=false;}
+    finally{syncRunning=false;syncNow.disabled=false;if(syncPending){syncPending=false;if(readSyncCode())void syncMarket(true);}}
   }
-  syncSet.addEventListener('click',()=>{
-    const code=syncInput.value.trim();
-    if(!syncCodeValid(code)){syncStatus.textContent='同期コードの形式を確認してください。';return;}
-    try{localStorage.setItem(SYNC_CODE_KEY,code);syncGeneration++;syncInput.value='';syncConfig.classList.add('hidden');syncMarket(true);}
-    catch(err){syncStatus.textContent='設定を保存できませんでした。';}
-  });
+  function registerSyncCode(showError=false){
+    const code=syncInput.value.replace(/\s/g,'');
+    if(!syncCodeValid(code)){
+      if(showError){syncFeedback.textContent='43文字の同期コードを確認してください。';syncStatus.textContent='同期コードの形式を確認してください。';}
+      return false;
+    }
+    try{
+      localStorage.setItem(SYNC_CODE_KEY,code);syncGeneration++;
+      syncInput.value='';syncFeedback.textContent='';syncInput.blur();syncConfig.classList.add('hidden');
+      syncStatus.textContent='同期コードを登録しました。検証済みの終値を確認します。';
+      void syncMarket(true);return true;
+    }catch(err){syncFeedback.textContent='設定を保存できませんでした。';syncStatus.textContent=syncFeedback.textContent;return false;}
+  }
+  syncConfig.addEventListener('submit',event=>{event.preventDefault();registerSyncCode(true);});
+  syncInput.addEventListener('input',()=>{syncFeedback.textContent='';registerSyncCode(false);});
+  syncInput.addEventListener('change',()=>{if(syncInput.value)registerSyncCode(false);});
   syncForget.addEventListener('click',()=>{
-    try{localStorage.removeItem(SYNC_CODE_KEY);syncGeneration++;syncInput.value='';syncStatus.textContent='自動同期を解除しました。登録済みの終値は残ります。';}
+    try{localStorage.removeItem(SYNC_CODE_KEY);syncGeneration++;syncPending=false;syncInput.value='';syncFeedback.textContent='';syncStatus.textContent='自動同期を解除しました。登録済みの終値は残ります。';}
     catch(err){syncStatus.textContent='設定を解除できませんでした。';}
   });
   syncNow.addEventListener('click',()=>syncMarket(true));
