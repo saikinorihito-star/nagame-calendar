@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  // 個人用の終値履歴。外部サイトから数値を収集せず、本人の入力データのみ保存する。
+  // 個人用の終値履歴。手動入力と本人専用の検証済み終値同期を保存する。
   const STORAGE_KEY='nagame-market-closes-v1';
   const METRICS=[
     {id:'nikkei',name:'日経平均',close:'marketNikkeiClose',delta:'marketNikkeiDelta'},
@@ -173,7 +173,7 @@
   el('marketDeleteBtn').addEventListener('click',()=>{
     if(!chosenDate||loadError||!records.has(chosenDate))return;
     if(!window.confirm(japaneseDate(chosenDate)+'の3指数データを削除しますか？（日記と予定は消えません）'))return;
-    try{const next=new Map(records);next.delete(chosenDate);persist(next);showForDate(chosenDate);}
+    try{rememberDeleted(chosenDate);const next=new Map(records);next.delete(chosenDate);persist(next);showForDate(chosenDate);}
     catch(err){window.alert('削除できません：'+err.message);}
   });
   function history(){
@@ -360,5 +360,131 @@
     if(chosenDate)showForDate(chosenDate);
     return true;
   }
+
+  // Read-only personal market archive. No secret or market data in the public repository.
+  const SYNC_CODE_KEY='nagame-market-sync-code-v1';
+  const SYNC_SKIP_KEY='nagame-market-sync-deleted-v1';
+  const SYNC_URL='https://kqkcmfmchrrapglabwwr.supabase.co/rest/v1/rpc/nagame_read_market_closes';
+  const SYNC_PUBLIC_KEY='sb_publishable_HHoS-1l2FSMJFh6-pXrLOA_UToQluHE';
+  const syncCodeValid=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{43}$/.test(s);
+  const readSyncCode=()=>{try{return localStorage.getItem(SYNC_CODE_KEY)||'';}catch{return '';}};
+  function readSkipped(){
+    const raw=localStorage.getItem(SYNC_SKIP_KEY);
+    if(!raw)return new Set();
+    const arr=JSON.parse(raw);
+    if(!Array.isArray(arr)||arr.length>10000||arr.some(d=>!realDate(d)))throw Error('同期除外履歴を読み取れません');
+    return new Set(arr);
+  }
+  function rememberDeleted(date){
+    const skip=readSkipped();skip.add(date);
+    localStorage.setItem(SYNC_SKIP_KEY,JSON.stringify([...skip]));
+  }
+  function currentJst(){
+    const jst=new Date(Date.now()+9*3600000).toISOString();
+    return {date:jst.slice(0,10),time:jst.slice(11,16)};
+  }
+  function validateSyncRows(rows){
+    if(!Array.isArray(rows)||rows.length>10000)throw Error('同期データの形式が異なります');
+    const now=currentJst(), dates=new Set(), result=[];
+    for(const raw of rows){
+      const row=cleanRow(raw);
+      if(row.date>now.date||row.date===now.date&&now.time<'15:30')throw Error('確定前の日付が含まれています');
+      if(dates.has(row.date)||METRICS.some(m=>!numeric(row[m.id])||!numeric(row[m.id+'Change'])))throw Error('同期データが不完全です');
+      dates.add(row.date);result.push(row);
+    }
+    return result;
+  }
+  // Reload the latest local snapshot before merging; existing dates always win.
+  function mergeSyncRows(rawRows){
+    if(loadError)throw Error(loadError);
+    const rows=validateSyncRows(rawRows), skip=readSkipped();
+    const disk=localStorage.getItem(STORAGE_KEY);
+    let next=new Map(records);
+    if(disk){
+      const parsed=JSON.parse(disk);
+      if(parsed.version!==1)throw Error('終値データの形式が異なります');
+      next=validateAll(parsed.entries);
+    }
+    let added=0;
+    for(const row of rows){
+      if(!next.has(row.date)&&!skip.has(row.date)){next.set(row.date,row);added++;}
+    }
+    if(added)persist(next);
+    else if(disk){records.clear();for(const [key,value] of next)records.set(key,value);}
+    if(chosenDate&&el('marketForm').classList.contains('hidden'))showForDate(chosenDate);
+    if(!el('marketHistoryOverlay').classList.contains('hidden'))history();
+    return added;
+  }
+  // Configuration stays on this device; only the read-only code is sent via HTTPS POST.
+  const syncPanel=document.createElement('div');
+  syncPanel.className='market-clipboard-help';
+  const syncTitle=document.createElement('div');syncTitle.className='section-heading';syncTitle.textContent='株価の自動取り込み';
+  const syncStatus=document.createElement('p');syncStatus.className='market-hint';syncStatus.setAttribute('role','status');
+  const syncInput=document.createElement('input');syncInput.type='password';syncInput.autocomplete='off';syncInput.spellcheck=false;
+  syncInput.className='record-body-input';syncInput.placeholder='本人専用の同期コード';syncInput.setAttribute('aria-label','本人専用の同期コード');
+  const syncConfig=document.createElement('div');syncConfig.className='hidden';
+  const makeSyncButton=label=>{const b=document.createElement('button');b.type='button';b.className='secondary-btn market-import-btn';b.textContent=label;return b;};
+  const syncSet=makeSyncButton('同期コードを登録'),syncNow=makeSyncButton('今すぐ株価を同期'),syncForget=makeSyncButton('自動同期を解除'),syncToggle=makeSyncButton('自動同期の設定');
+  syncConfig.append(syncInput,syncSet,syncForget);
+  syncPanel.append(syncTitle,syncStatus,syncNow,syncToggle,syncConfig);
+  el('marketHistoryList').before(syncPanel);
+  syncStatus.textContent=readSyncCode()?'自動同期を設定済み。起動時に確認します。':'未設定：本人専用の同期コードを登録してください。';
+  syncToggle.addEventListener('click',()=>syncConfig.classList.toggle('hidden'));
+  let syncRunning=false,lastSyncAttempt=0,syncGeneration=0;
+  async function fetchSyncRows(code){
+    const all=[];let after='1900-01-01';
+    for(let page=0;page<21;page++){
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+      let rows;
+      try{
+        const response=await fetch(SYNC_URL+'?limit=500',{
+          method:'POST',headers:{apikey:SYNC_PUBLIC_KEY,'Content-Type':'application/json'},
+          body:JSON.stringify({read_code:code,after_date:after}),
+          cache:'no-store',credentials:'omit',signal:controller.signal
+        });
+        if(!response.ok)throw Error(response.status===401||response.status===403?'同期コードを確認してください':'同期サーバーに接続できません');
+        rows=await response.json();
+      }finally{clearTimeout(timer);}
+      if(!Array.isArray(rows)||rows.length>500)throw Error('同期サーバーの応答形式が異なります');
+      const valid=validateSyncRows(rows);
+      if(valid.some((r,i)=>r.date<after||i>0&&r.date<=valid[i-1].date))throw Error('同期の日付順が異なります');
+      all.push(...valid);
+      if(all.length>10000)throw Error('同期件数が多すぎます');
+      if(rows.length<500)return all;
+      const next=new Date(valid[valid.length-1].date+'T00:00:00Z');next.setUTCDate(next.getUTCDate()+1);after=next.toISOString().slice(0,10);
+    }
+    throw Error('同期件数が多すぎます');
+  }
+  async function syncMarket(force=false){
+    const code=readSyncCode();
+    if(!syncCodeValid(code)){syncStatus.textContent='未設定：本人専用の同期コードを登録してください。';return;}
+    if(syncRunning||!force&&Date.now()-lastSyncAttempt<300000)return;
+    if(loadError){syncStatus.textContent=loadError;return;}
+    syncRunning=true;lastSyncAttempt=Date.now();const generation=syncGeneration;
+    syncStatus.textContent='検証済みの終値を確認中…';syncNow.disabled=true;
+    try{
+      const rows=await fetchSyncRows(code);
+      if(generation!==syncGeneration||code!==readSyncCode())return;
+      const added=mergeSyncRows(rows);
+      syncStatus.textContent=added?added+'営業日分を自動登録しました。':'同期完了：新しい未登録データはありません。';
+    }catch(err){if(generation===syncGeneration)syncStatus.textContent='同期できませんでした。既存の記録は保持しています。'+err.message;}
+    finally{syncRunning=false;syncNow.disabled=false;}
+  }
+  syncSet.addEventListener('click',()=>{
+    const code=syncInput.value.trim();
+    if(!syncCodeValid(code)){syncStatus.textContent='同期コードの形式を確認してください。';return;}
+    try{localStorage.setItem(SYNC_CODE_KEY,code);syncGeneration++;syncInput.value='';syncConfig.classList.add('hidden');syncMarket(true);}
+    catch(err){syncStatus.textContent='設定を保存できませんでした。';}
+  });
+  syncForget.addEventListener('click',()=>{
+    try{localStorage.removeItem(SYNC_CODE_KEY);syncGeneration++;syncInput.value='';syncStatus.textContent='自動同期を解除しました。登録済みの終値は残ります。';}
+    catch(err){syncStatus.textContent='設定を解除できませんでした。';}
+  });
+  syncNow.addEventListener('click',()=>syncMarket(true));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncMarket();});
+  window.addEventListener('online',()=>syncMarket());
+  setInterval(()=>{if(!document.hidden&&readSyncCode())syncMarket();},1800000);
+  if(readSyncCode())setTimeout(()=>syncMarket(),0);
+
   window.MarketArchive={showForDate,getAll:snapshot,replaceAll,validateAll};
 })();
