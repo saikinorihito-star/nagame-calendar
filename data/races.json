@@ -296,6 +296,13 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2027-04-07",
+      "name": "川崎記念",
+      "venue": "川崎",
+      "category": "local",
+      "grade": "JpnⅠ"
+    },
+    {
       "date": "2027-04-11",
       "name": "桜花賞",
       "venue": "阪神",
@@ -317,11 +324,25 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2027-04-29",
+      "name": "羽田盃",
+      "venue": "大井",
+      "category": "local",
+      "grade": "JpnⅠ"
+    },
+    {
       "date": "2027-05-02",
       "name": "天皇賞（春）",
       "venue": "京都",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2027-05-04",
+      "name": "かしわ記念",
+      "venue": "船橋",
+      "category": "local",
+      "grade": "JpnⅠ"
     },
     {
       "date": "2027-05-09",
@@ -359,6 +380,13 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2027-06-09",
+      "name": "東京ダービー",
+      "venue": "大井",
+      "category": "local",
+      "grade": "JpnⅠ"
+    },
+    {
       "date": "2027-06-13",
       "name": "宝塚記念",
       "venue": "阪神",
@@ -366,11 +394,39 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2027-06-23",
+      "name": "さきたま杯",
+      "venue": "浦和",
+      "category": "local",
+      "grade": "JpnⅠ"
+    },
+    {
+      "date": "2027-06-30",
+      "name": "帝王賞",
+      "venue": "大井",
+      "category": "local",
+      "grade": "JpnⅠ"
+    },
+    {
       "date": "2027-09-26",
       "name": "スプリンターズステークス",
       "venue": "中山",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2027-10-06",
+      "name": "ジャパンダートクラシック",
+      "venue": "大井",
+      "category": "local",
+      "grade": "JpnⅠ"
+    },
+    {
+      "date": "2027-10-11",
+      "name": "マイルチャンピオンシップ南部杯",
+      "venue": "盛岡",
+      "category": "local",
+      "grade": "JpnⅠ"
     },
     {
       "date": "2027-10-17",
@@ -392,6 +448,27 @@
       "venue": "東京",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2027-11-03",
+      "name": "JBCクラシック",
+      "venue": "大井",
+      "category": "local",
+      "grade": "JpnⅠ"
+    },
+    {
+      "date": "2027-11-03",
+      "name": "JBCスプリント",
+      "venue": "大井",
+      "category": "local",
+      "grade": "JpnⅠ"
+    },
+    {
+      "date": "2027-11-03",
+      "name": "JBCレディスクラシック",
+      "venue": "大井",
+      "category": "local",
+      "grade": "JpnⅠ"
     },
     {
       "date": "2027-11-14",
@@ -429,6 +506,13 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2027-12-15",
+      "name": "全日本2歳優駿",
+      "venue": "川崎",
+      "category": "local",
+      "grade": "JpnⅠ"
+    },
+    {
       "date": "2027-12-19",
       "name": "朝日杯フューチュリティステークス",
       "venue": "阪神",
@@ -455,7 +539,14 @@
       "venue": "中山",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2027-12-29",
+      "name": "東京大賞典",
+      "venue": "大井",
+      "category": "local",
+      "grade": "GⅠ"
     }
   ],
-  "updatedAt": "2026-11-18T00:33:32+00:00"
+  "updatedAt": "2026-12-08T11:18:55.814Z"
 }
