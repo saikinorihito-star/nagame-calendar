@@ -1570,3 +1570,10 @@ button:focus-visible,input:focus-visible,select:focus-visible {
 .palette {
   flex-wrap:wrap;
 }
+
+/* Grade display controls: textual state remains visible on small screens. */
+.settings-switch:has(.race-toggle-state){gap:8px;}
+.settings-switch:has(.race-toggle-state)>span:first-child{flex:1;}
+.settings-switch .race-toggle-state{font-size:12px;font-weight:700;min-width:32px;text-align:center;color:var(--muted);}
+.settings-switch .race-toggle-state::after{content:'OFF';}
+.settings-switch input:checked+.race-toggle-state::after{content:'ON';color:var(--primary);}

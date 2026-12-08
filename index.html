@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest?v=20261112-warm-icon">
   <link rel="apple-touch-icon" href="./icon-warm-192.png">
   <link rel="icon" href="./icon-warm-192.png">
-  <link rel="stylesheet" href="./styles.css?v=20261130-record-scroll-lock">
+  <link rel="stylesheet" href="./styles.css?v=20261208-turf-graded">
   <title>ながめるカレンダー</title>
 </head>
 <body>
@@ -66,8 +66,8 @@
         <button type="button" class="close-btn" data-close="day" aria-label="閉じる">×</button>
       </div>
       <div class="day-sheet-body">
-        <div id="raceDetails" class="race-details hidden"></div>
         <div id="existingWrap" class="existing-wrap hidden"><div class="section-heading">登録済みの予定</div><div id="existingEvents" class="existing-events"></div></div>
+        <div id="raceDetails" class="race-details hidden"></div>
         <div id="quickWrap"><div class="section-heading">いつもの予定 <span class="section-hint">1タップで登録</span></div><div class="template-buttons" id="quickTemplates"></div></div>
         <form id="eventForm" autocomplete="off">
           <div class="section-heading" id="formHeading">新しい予定を入力</div>
@@ -207,9 +207,11 @@
         <p class="notice">新形式のバックアップには、予定・記録・指数の終値履歴が含まれます。以前の形式を復元するときは、古い形式に含まれない記録・指数履歴を保持します。別のiPhoneへの自動同期はありません。</p>
         <div class="settings-divider"></div>
         <h3>カレンダーに表示する内容</h3>
-        <p class="explain">自分で入力した予定とは別に、競馬のGⅠ開催日を表示できます。</p>
-        <label class="settings-switch"><span><strong>中央競馬 GⅠ</strong><small>JRAの平地GⅠ・障害J・GⅠ</small></span><input id="showCentral" type="checkbox" checked></label>
-        <label class="settings-switch"><span><strong>地方競馬 GⅠ・JpnⅠ</strong><small>東京大賞典、帝王賞、JBCなど</small></span><input id="showLocal" type="checkbox" checked></label>
+        <p class="explain">自分で入力した予定とは別に、競馬の日程をグレードごとにON・OFFできます。</p>
+        <label class="settings-switch"><span><strong>中央競馬 GⅠ</strong><small>JRAの平地GⅠ・障害J・GⅠ</small></span><input id="showCentral" type="checkbox" checked role="switch"><span class="race-toggle-state" aria-hidden="true"></span></label>
+        <label class="settings-switch"><span><strong>中央競馬 GⅡ（芝）</strong><small>平地の芝コースのみ</small></span><input id="showG2" type="checkbox" checked role="switch"><span class="race-toggle-state" aria-hidden="true"></span></label>
+        <label class="settings-switch"><span><strong>中央競馬 GⅢ（芝）</strong><small>平地の芝コースのみ</small></span><input id="showG3" type="checkbox" checked role="switch"><span class="race-toggle-state" aria-hidden="true"></span></label>
+        <label class="settings-switch"><span><strong>地方競馬 GⅠ・JpnⅠ</strong><small>東京大賞典、帝王賞、JBCなど</small></span><input id="showLocal" type="checkbox" checked role="switch"><span class="race-toggle-state" aria-hidden="true"></span></label>
         <div class="settings-divider"></div>
         <h3>祝日・競馬日程の自動更新</h3>
         <p class="explain">インターネット接続時に最新の日程ファイルを確認します。GitHubで「自動更新」を一度設定すると、祝日は内閣府の正式公表後、競馬日程はJRA・地方競馬の公式日程公開後に更新を試みます。</p>
@@ -217,8 +219,8 @@
         <div class="data-status" id="raceStatus">競馬：収録済みデータを表示中</div>
         <button type="button" class="secondary-btn refresh-data" id="refreshDataBtn">今すぐ日程を確認</button>
         <p class="notice">通信できない場合は、保存済みの日程を使用します。未公表の日付は推測して表示しません。自動更新には付属のGitHub Actions設定が必要です。</p>
-        <p class="notice">公式資料：<a href="https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html" target="_blank" rel="noopener">内閣府（祝日）</a>／<a href="https://www.jra.go.jp/datafile/seiseki/replay/2026/g1.html" target="_blank" rel="noopener">JRA（中央GⅠ）</a>／<a href="https://www.keiba.go.jp/dirtgraderace/2026/rating/prerating/index.html" target="_blank" rel="noopener">地方競馬（GⅠ・JpnⅠ）</a></p>
-        <div class="settings-footer">ながめるカレンダー　v3.0</div>
+        <p class="notice">公式資料：<a href="https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html" target="_blank" rel="noopener">内閣府（祝日）</a>／<a href="https://www.jra.go.jp/datafile/seiseki/replay/2026/g1.html" target="_blank" rel="noopener">JRA（中央GⅠ）</a>／<a href="https://www.jra.go.jp/datafile/seiseki/replay/jyusyo.html" target="_blank" rel="noopener">JRA（全重賞）</a>／<a href="https://www.keiba.go.jp/dirtgraderace/2026/rating/prerating/index.html" target="_blank" rel="noopener">地方競馬（GⅠ・JpnⅠ）</a></p>
+        <div class="settings-footer">ながめるカレンダー　v3.1</div>
       </div>
     </section>
   </div>
@@ -226,8 +228,8 @@
   <div class="overlay hidden" id="jumpOverlay" role="presentation"><div class="shade" data-close="jump"></div><section class="sheet jump-sheet" role="dialog" aria-modal="true" aria-labelledby="jumpHeading"><div class="sheet-grab" aria-hidden="true"></div><div class="sheet-header"><h2 id="jumpHeading">年月へ移動</h2><button type="button" class="close-btn" data-close="jump" aria-label="閉じる">×</button></div><form id="jumpForm" class="jump-body"><div class="jump-fields"><label>年<select id="jumpYear" class="select-input"></select></label><label>月<select id="jumpMonth" class="select-input"></select></label></div><button type="submit" class="save-btn">この月に移動</button></form></section></div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"><span id="toastText"></span><button id="undoBtn" class="undo-btn hidden" type="button">取り消す</button></div>
   <script src="./holidays.js"></script>
-  <script src="./races.js?v=20261208-g1-2027"></script>
-  <script src="./app.js?v=20261130-record-scroll-lock"></script>
+  <script src="./races.js?v=20261208-turf-graded"></script>
+  <script src="./app.js?v=20261208-turf-graded"></script>
   <script src="./market.js?v=20261208-sync-registration-fix"></script>
 </body>
 </html>

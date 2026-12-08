@@ -2,6 +2,134 @@
   "version": 1,
   "races": [
     {
+      "date": "2026-01-04",
+      "name": "京都金杯",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-01-04",
+      "name": "中山金杯",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-01-11",
+      "name": "フェアリーS",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-01-12",
+      "name": "シンザン記念",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-01-18",
+      "name": "京成杯",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-01-18",
+      "name": "日経新春杯",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-01-24",
+      "name": "小倉牝馬S",
+      "venue": "小倉",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-01-25",
+      "name": "アメリカJCC",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-02-01",
+      "name": "シルクロードS",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-02-10",
+      "name": "きさらぎ賞",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-02-10",
+      "name": "東京新聞杯",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-02-14",
+      "name": "クイーンC",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-02-15",
+      "name": "京都記念",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-02-15",
+      "name": "共同通信杯",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-02-21",
+      "name": "ダイヤモンドS",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-02-21",
+      "name": "阪急杯",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
       "date": "2026-02-22",
       "name": "フェブラリーステークス",
       "venue": "東京",
@@ -9,11 +137,147 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2026-02-22",
+      "name": "小倉大賞典",
+      "venue": "小倉",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-02-28",
+      "name": "オーシャンS",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-03-01",
+      "name": "チューリップ賞",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-03-01",
+      "name": "中山記念",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-03-07",
+      "name": "フィリーズレビュー",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-03-07",
+      "name": "中山牝馬S",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-03-08",
+      "name": "弥生賞",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-03-15",
+      "name": "スプリングS",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-03-15",
+      "name": "金鯱賞",
+      "venue": "中京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-03-21",
+      "name": "ファルコンS",
+      "venue": "中京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-03-21",
+      "name": "フラワーC",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-03-22",
+      "name": "愛知杯",
+      "venue": "中京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-03-22",
+      "name": "阪神大賞典",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-03-28",
+      "name": "日経賞",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-03-28",
+      "name": "毎日杯",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
       "date": "2026-03-29",
       "name": "高松宮記念",
       "venue": "中京",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2026-04-04",
+      "name": "ダービー卿チャレンジT",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-04-04",
+      "name": "チャーチルダウンズC",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
     },
     {
       "date": "2026-04-05",
@@ -28,6 +292,22 @@
       "venue": "川崎",
       "category": "local",
       "grade": "JpnⅠ"
+    },
+    {
+      "date": "2026-04-11",
+      "name": "ニュージーランドT",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-04-11",
+      "name": "阪神牝馬S",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
     },
     {
       "date": "2026-04-12",
@@ -51,11 +331,51 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2026-04-19",
+      "name": "福島牝馬S",
+      "venue": "福島",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-04-25",
+      "name": "青葉賞",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-04-26",
+      "name": "フローラS",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-04-26",
+      "name": "マイラーズC",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
       "date": "2026-04-29",
       "name": "羽田盃",
       "venue": "大井",
       "category": "local",
       "grade": "JpnⅠ"
+    },
+    {
+      "date": "2026-05-02",
+      "name": "京王杯スプリングC",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
     },
     {
       "date": "2026-05-03",
@@ -72,11 +392,35 @@
       "grade": "JpnⅠ"
     },
     {
+      "date": "2026-05-09",
+      "name": "エプソムC",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-05-09",
+      "name": "京都新聞杯",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
       "date": "2026-05-10",
       "name": "NHKマイルカップ",
       "venue": "東京",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2026-05-16",
+      "name": "新潟大賞典",
+      "venue": "新潟",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
     },
     {
       "date": "2026-05-17",
@@ -93,11 +437,27 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2026-05-30",
+      "name": "葵S",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
       "date": "2026-05-31",
       "name": "日本ダービー",
       "venue": "東京",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2026-05-31",
+      "name": "目黒記念",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
     },
     {
       "date": "2026-06-07",
@@ -114,11 +474,35 @@
       "grade": "JpnⅠ"
     },
     {
+      "date": "2026-06-13",
+      "name": "函館スプリントS",
+      "venue": "函館",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
       "date": "2026-06-14",
       "name": "宝塚記念",
       "venue": "阪神",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2026-06-21",
+      "name": "しらさぎS",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-06-21",
+      "name": "府中牝馬S",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
     },
     {
       "date": "2026-06-24",
@@ -128,11 +512,211 @@
       "grade": "JpnⅠ"
     },
     {
+      "date": "2026-06-28",
+      "name": "ラジオNIKKEI賞",
+      "venue": "福島",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-06-28",
+      "name": "函館記念",
+      "venue": "函館",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
       "date": "2026-07-01",
       "name": "帝王賞",
       "venue": "大井",
       "category": "local",
       "grade": "JpnⅠ"
+    },
+    {
+      "date": "2026-07-05",
+      "name": "北九州記念",
+      "venue": "小倉",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-07-12",
+      "name": "七夕賞",
+      "venue": "福島",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-07-19",
+      "name": "小倉記念",
+      "venue": "小倉",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-07-19",
+      "name": "函館2歳S",
+      "venue": "函館",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-07-26",
+      "name": "関屋記念",
+      "venue": "新潟",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-08-02",
+      "name": "アイビスサマーダッシュ",
+      "venue": "新潟",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-08-02",
+      "name": "クイーンS",
+      "venue": "札幌",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-08-09",
+      "name": "CBC賞",
+      "venue": "中京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-08-16",
+      "name": "札幌記念",
+      "venue": "札幌",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-08-16",
+      "name": "中京記念",
+      "venue": "中京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-08-23",
+      "name": "キーンランドC",
+      "venue": "札幌",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-08-23",
+      "name": "新潟2歳S",
+      "venue": "新潟",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-08-30",
+      "name": "新潟記念",
+      "venue": "新潟",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-08-30",
+      "name": "中京2歳S",
+      "venue": "中京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-09-05",
+      "name": "京成杯オータムH",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-09-05",
+      "name": "札幌2歳S",
+      "venue": "札幌",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-09-06",
+      "name": "セントウルS",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-09-06",
+      "name": "紫苑S",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-09-12",
+      "name": "チャレンジC",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-09-13",
+      "name": "セントライト記念",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-09-13",
+      "name": "ローズS",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-09-20",
+      "name": "オールカマー",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-09-21",
+      "name": "神戸新聞杯",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
     },
     {
       "date": "2026-09-27",
@@ -142,11 +726,51 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2026-10-04",
+      "name": "京都大賞典",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-10-04",
+      "name": "毎日王冠",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
       "date": "2026-10-07",
       "name": "ジャパンダートクラシック",
       "venue": "大井",
       "category": "local",
       "grade": "JpnⅠ"
+    },
+    {
+      "date": "2026-10-10",
+      "name": "サウジアラビアロイヤルC",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-10-11",
+      "name": "アイルランドT",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-10-12",
+      "name": "スワンS",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
     },
     {
       "date": "2026-10-12",
@@ -156,6 +780,14 @@
       "grade": "JpnⅠ"
     },
     {
+      "date": "2026-10-17",
+      "name": "富士S",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
       "date": "2026-10-18",
       "name": "秋華賞",
       "venue": "京都",
@@ -163,11 +795,27 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2026-10-24",
+      "name": "アルテミスS",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
       "date": "2026-10-25",
       "name": "菊花賞",
       "venue": "京都",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2026-10-31",
+      "name": "ファンタジーS",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
     },
     {
       "date": "2026-11-01",
@@ -198,11 +846,43 @@
       "grade": "JpnⅠ"
     },
     {
+      "date": "2026-11-07",
+      "name": "京王杯2歳S",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-11-08",
+      "name": "アルゼンチン共和国杯",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-11-14",
+      "name": "デイリー杯2歳S",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
       "date": "2026-11-15",
       "name": "エリザベス女王杯",
       "venue": "京都",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2026-11-21",
+      "name": "福島記念",
+      "venue": "福島",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
     },
     {
       "date": "2026-11-22",
@@ -212,6 +892,22 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2026-11-23",
+      "name": "東スポ杯2歳S",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-11-28",
+      "name": "京都2歳S",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
       "date": "2026-11-29",
       "name": "ジャパンカップ",
       "venue": "東京",
@@ -219,11 +915,43 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2026-11-29",
+      "name": "京阪杯",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-12-05",
+      "name": "ステイヤーズS",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2026-12-05",
+      "name": "鳴尾記念",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
       "date": "2026-12-06",
       "name": "チャンピオンズカップ",
       "venue": "中京",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2026-12-12",
+      "name": "中日新聞杯",
+      "venue": "中京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
     },
     {
       "date": "2026-12-13",
@@ -238,6 +966,14 @@
       "venue": "川崎",
       "category": "local",
       "grade": "JpnⅠ"
+    },
+    {
+      "date": "2026-12-19",
+      "name": "ターコイズS",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
     },
     {
       "date": "2026-12-20",
@@ -261,6 +997,14 @@
       "grade": "J・GⅠ"
     },
     {
+      "date": "2026-12-26",
+      "name": "阪神C",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
       "date": "2026-12-27",
       "name": "有馬記念",
       "venue": "中山",
@@ -275,6 +1019,134 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2027-01-04",
+      "name": "京都金杯",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-01-04",
+      "name": "中山金杯",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-01-10",
+      "name": "フェアリーS",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-01-11",
+      "name": "シンザン記念",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-01-17",
+      "name": "京成杯",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-01-17",
+      "name": "日経新春杯",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-01-23",
+      "name": "小倉牝馬S",
+      "venue": "小倉",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-01-24",
+      "name": "アメリカJCC",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-01-31",
+      "name": "シルクロードS",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-02-07",
+      "name": "きさらぎ賞",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-02-07",
+      "name": "東京新聞杯",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-02-13",
+      "name": "クイーンC",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-02-14",
+      "name": "京都記念",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-02-14",
+      "name": "共同通信杯",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-02-20",
+      "name": "ダイヤモンドS",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-02-20",
+      "name": "阪急杯",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
       "date": "2027-02-21",
       "name": "フェブラリーステークス",
       "venue": "東京",
@@ -282,11 +1154,147 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2027-02-21",
+      "name": "小倉大賞典",
+      "venue": "小倉",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-02-27",
+      "name": "オーシャンS",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-02-28",
+      "name": "チューリップ賞",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-02-28",
+      "name": "中山記念",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-03-06",
+      "name": "フィリーズレビュー",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-03-07",
+      "name": "弥生賞",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-03-08",
+      "name": "中山牝馬S",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-03-14",
+      "name": "スプリングS",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-03-14",
+      "name": "金鯱賞",
+      "venue": "中京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-03-20",
+      "name": "ファルコンS",
+      "venue": "中京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-03-21",
+      "name": "フラワーC",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-03-21",
+      "name": "阪神大賞典",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-03-22",
+      "name": "愛知杯",
+      "venue": "中京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-03-27",
+      "name": "日経賞",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-03-27",
+      "name": "毎日杯",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
       "date": "2027-03-28",
       "name": "高松宮記念",
       "venue": "中京",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2027-04-03",
+      "name": "ダービー卿チャレンジT",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-04-03",
+      "name": "チャーチルダウンズC",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
     },
     {
       "date": "2027-04-04",
@@ -301,6 +1309,22 @@
       "venue": "川崎",
       "category": "local",
       "grade": "JpnⅠ"
+    },
+    {
+      "date": "2027-04-10",
+      "name": "ニュージーランドT",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-04-10",
+      "name": "阪神牝馬S",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
     },
     {
       "date": "2027-04-11",
@@ -324,11 +1348,51 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2027-04-18",
+      "name": "福島牝馬S",
+      "venue": "福島",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-04-24",
+      "name": "青葉賞",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-04-25",
+      "name": "フローラS",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-04-25",
+      "name": "マイラーズC",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
       "date": "2027-04-29",
       "name": "羽田盃",
       "venue": "大井",
       "category": "local",
       "grade": "JpnⅠ"
+    },
+    {
+      "date": "2027-05-01",
+      "name": "京王杯スプリングC",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
     },
     {
       "date": "2027-05-02",
@@ -345,11 +1409,35 @@
       "grade": "JpnⅠ"
     },
     {
+      "date": "2027-05-08",
+      "name": "エプソムC",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-05-08",
+      "name": "京都新聞杯",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
       "date": "2027-05-09",
       "name": "NHKマイルカップ",
       "venue": "東京",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2027-05-15",
+      "name": "新潟大賞典",
+      "venue": "新潟",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
     },
     {
       "date": "2027-05-16",
@@ -366,11 +1454,35 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2027-05-29",
+      "name": "葵S",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
       "date": "2027-05-30",
       "name": "日本ダービー",
       "venue": "東京",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2027-05-30",
+      "name": "目黒記念",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-06-05",
+      "name": "函館スプリントS",
+      "venue": "函館",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
     },
     {
       "date": "2027-06-06",
@@ -394,11 +1506,43 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2027-06-20",
+      "name": "しらさぎS",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-06-20",
+      "name": "府中牝馬S",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
       "date": "2027-06-23",
       "name": "さきたま杯",
       "venue": "浦和",
       "category": "local",
       "grade": "JpnⅠ"
+    },
+    {
+      "date": "2027-06-27",
+      "name": "ラジオNIKKEI賞",
+      "venue": "福島",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-06-27",
+      "name": "函館記念",
+      "venue": "函館",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
     },
     {
       "date": "2027-06-30",
@@ -408,11 +1552,211 @@
       "grade": "JpnⅠ"
     },
     {
+      "date": "2027-07-04",
+      "name": "北九州記念",
+      "venue": "小倉",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-07-11",
+      "name": "七夕賞",
+      "venue": "福島",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-07-18",
+      "name": "クイーンS",
+      "venue": "札幌",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-07-18",
+      "name": "小倉記念",
+      "venue": "小倉",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-07-25",
+      "name": "関屋記念",
+      "venue": "新潟",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-08-01",
+      "name": "アイビスサマーダッシュ",
+      "venue": "新潟",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-08-07",
+      "name": "函館2歳S",
+      "venue": "函館",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-08-08",
+      "name": "CBC賞",
+      "venue": "中京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-08-15",
+      "name": "札幌記念",
+      "venue": "札幌",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-08-15",
+      "name": "中京記念",
+      "venue": "中京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-08-22",
+      "name": "キーンランドC",
+      "venue": "札幌",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-08-22",
+      "name": "新潟2歳S",
+      "venue": "新潟",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-08-29",
+      "name": "新潟記念",
+      "venue": "新潟",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-08-29",
+      "name": "中京2歳S",
+      "venue": "中京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-09-04",
+      "name": "京成杯オータムH",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-09-04",
+      "name": "札幌2歳S",
+      "venue": "札幌",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-09-05",
+      "name": "セントウルS",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-09-05",
+      "name": "紫苑S",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-09-11",
+      "name": "チャレンジC",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-09-12",
+      "name": "セントライト記念",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-09-12",
+      "name": "ローズS",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-09-19",
+      "name": "オールカマー",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-09-20",
+      "name": "神戸新聞杯",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
       "date": "2027-09-26",
       "name": "スプリンターズステークス",
       "venue": "中山",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2027-10-03",
+      "name": "京都大賞典",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-10-03",
+      "name": "毎日王冠",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
     },
     {
       "date": "2027-10-06",
@@ -422,11 +1766,43 @@
       "grade": "JpnⅠ"
     },
     {
+      "date": "2027-10-09",
+      "name": "サウジアラビアロイヤルC",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-10-10",
+      "name": "アイルランドT",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-10-11",
+      "name": "スワンS",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
       "date": "2027-10-11",
       "name": "マイルチャンピオンシップ南部杯",
       "venue": "盛岡",
       "category": "local",
       "grade": "JpnⅠ"
+    },
+    {
+      "date": "2027-10-16",
+      "name": "富士S",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
     },
     {
       "date": "2027-10-17",
@@ -436,11 +1812,27 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2027-10-23",
+      "name": "アルテミスS",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
       "date": "2027-10-24",
       "name": "菊花賞",
       "venue": "京都",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2027-10-30",
+      "name": "ファンタジーS",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
     },
     {
       "date": "2027-10-31",
@@ -471,11 +1863,51 @@
       "grade": "JpnⅠ"
     },
     {
+      "date": "2027-11-06",
+      "name": "京王杯2歳S",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-11-07",
+      "name": "アルゼンチン共和国杯",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-11-13",
+      "name": "デイリー杯2歳S",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
       "date": "2027-11-14",
       "name": "エリザベス女王杯",
       "venue": "京都",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2027-11-20",
+      "name": "東スポ杯2歳S",
+      "venue": "東京",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-11-20",
+      "name": "福島記念",
+      "venue": "福島",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
     },
     {
       "date": "2027-11-21",
@@ -485,6 +1917,14 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2027-11-27",
+      "name": "京都2歳S",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
       "date": "2027-11-28",
       "name": "ジャパンカップ",
       "venue": "東京",
@@ -492,11 +1932,43 @@
       "grade": "GⅠ"
     },
     {
+      "date": "2027-11-28",
+      "name": "京阪杯",
+      "venue": "京都",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-12-04",
+      "name": "ステイヤーズS",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
+    },
+    {
+      "date": "2027-12-04",
+      "name": "鳴尾記念",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
       "date": "2027-12-05",
       "name": "チャンピオンズカップ",
       "venue": "中京",
       "category": "central",
       "grade": "GⅠ"
+    },
+    {
+      "date": "2027-12-11",
+      "name": "中日新聞杯",
+      "venue": "中京",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
     },
     {
       "date": "2027-12-12",
@@ -513,6 +1985,14 @@
       "grade": "JpnⅠ"
     },
     {
+      "date": "2027-12-18",
+      "name": "ターコイズS",
+      "venue": "中山",
+      "category": "centralTurf",
+      "grade": "GⅢ",
+      "surface": "turf"
+    },
+    {
       "date": "2027-12-19",
       "name": "朝日杯フューチュリティステークス",
       "venue": "阪神",
@@ -525,6 +2005,14 @@
       "venue": "中山",
       "category": "central",
       "grade": "J・GⅠ"
+    },
+    {
+      "date": "2027-12-25",
+      "name": "阪神C",
+      "venue": "阪神",
+      "category": "centralTurf",
+      "grade": "GⅡ",
+      "surface": "turf"
     },
     {
       "date": "2027-12-26",
@@ -548,5 +2036,5 @@
       "grade": "GⅠ"
     }
   ],
-  "updatedAt": "2026-12-08T11:18:55.814Z"
+  "updatedAt": "2026-12-08T11:33:00.000Z"
 }

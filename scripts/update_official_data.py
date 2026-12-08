@@ -18,6 +18,7 @@ JRA_URLS = [
     'https://www.jra.go.jp/datafile/seiseki/replay/{year}/g1.html',
     'https://www.jra.go.jp/datafile/ranking/g1/{year}.html',
 ]
+JRA_TURF_URL = 'https://www.jra.go.jp/datafile/seiseki/replay/{year}/jyusyo.html'
 NAR_URL = 'https://www.keiba.go.jp/dirtgraderace/{year}/rating/prerating/index.html'
 HEADERS = {'User-Agent': 'Mozilla/5.0 (compatible; PersonalCalendar/2.2)'}
 DATE_RE = re.compile(r'(\d{1,2})月(\d{1,2})日')
@@ -119,7 +120,9 @@ def parse_races(html, year, category):
                     headers['name'] = i
                 elif label in ('競馬場', '実施場', '開催場'):
                     headers['venue'] = i
-            if len(headers) == 3:
+                elif label == 'コース':
+                    headers['course'] = i
+            if {'date','name','venue'}.issubset(headers):
                 positions = headers
                 continue
             if not positions or max(positions.values()) >= len(values):
@@ -133,9 +136,26 @@ def parse_races(html, year, category):
                 continue
             venue = values[positions['venue']]
             name = values[positions['name']]
-            if venue not in (CENTRAL if category == 'central' else LOCAL) or not name:
+            if venue not in (CENTRAL if category in ('central', 'centralTurf') else LOCAL) or not name:
                 continue
-            if category == 'central':
+            if category == 'centralTurf':
+                if 'course' not in positions or not values[positions['course']].startswith('芝'):
+                    continue
+                cell = cells[positions['name']]
+                # Grade may be text or a grade icon with an alt attribute.
+                match = re.match(r'^(GⅡ|GⅢ|GIII|GII|G2|G3)(?![IⅠ])', name)
+                if not match:
+                    for img in cell.select('img[alt]'):
+                        alt = re.sub(r'\s+', '', img.get('alt', ''))
+                        match = re.fullmatch(r'(GⅡ|GⅢ|GII|GIII|G2|G3)', alt)
+                        if match:
+                            break
+                else:
+                    name = name[match.end():]
+                if not match:
+                    continue
+                grade = 'GⅡ' if match[1] in ('GⅡ','GII','G2') else 'GⅢ'
+            elif category == 'central':
                 grade_match = GRADE_RE.match(name)
                 grade = 'J・GⅠ' if grade_match and name.startswith('J') else 'GⅠ'
                 if grade_match:
@@ -149,6 +169,8 @@ def parse_races(html, year, category):
                 continue
             record = {'date': day.isoformat(), 'name': name, 'venue': venue,
                       'category': category, 'grade': grade}
+            if category == 'centralTurf':
+                record['surface'] = 'turf'
             rows[(record['date'], record['name'], category)] = record
     return sorted(rows.values(), key=lambda r: (r['date'], r['name']))
 
@@ -172,13 +194,13 @@ def update_holidays():
 
 
 def get_official_races(year, category):
-    urls = JRA_URLS if category == 'central' else [NAR_URL]
+    urls = JRA_URLS if category == 'central' else [JRA_TURF_URL] if category == 'centralTurf' else [NAR_URL]
     candidates = []
     for url_template in urls:
         try:
             html = decode(download(url_template.format(year=year)))
             found = parse_races(html, year, category)
-            if len(found) >= (20 if category == 'central' else 10):
+            if len(found) >= (80 if category == 'centralTurf' else 20 if category == 'central' else 10):
                 candidates.append(found)
             else:
                 print(f'{year}年 {category}: 公開表が未完成か解析不可 ({len(found)}件)')
@@ -192,7 +214,7 @@ def update_races():
     races = doc['races']
     this_year = dt.date.today().year
     for year in range(max(2026, this_year), min(2101, this_year + 2)):
-        for category in ('central', 'local'):
+        for category in ('central', 'local', 'centralTurf'):
             fresh = get_official_races(year, category)
             previous = [r for r in races if r['category'] == category and r['date'].startswith(f'{year}-')]
             # 取得失敗・不完全な公開表で、登録済み日程を消さない。

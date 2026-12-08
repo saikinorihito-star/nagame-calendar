@@ -49,11 +49,12 @@
   const OFFICIAL_KEY = 'nagame-calendar-official-v2';
   const DISPLAY_KEY = 'nagame-calendar-display-v2';
   let holidayRevision='', raceRevision='';
-  let display = {central:true,local:true};
+  let display = {central:true,local:true,g2:true,g3:true};
   try {
     const flags=JSON.parse(localStorage.getItem(DISPLAY_KEY)||'{}');
     if(typeof flags.central==='boolean')display.central=flags.central;
     if(typeof flags.local==='boolean')display.local=flags.local;
+    for(const k of ['g2','g3'])if(typeof flags[k]==='boolean')display[k]=flags[k];
     const old=JSON.parse(localStorage.getItem(OFFICIAL_KEY)||'{}');
     if(old.holidays && Object.keys(old.holidays).length>=30){
       HOLIDAYS=mergeHolidayYears(HOLIDAYS,old.holidays);
@@ -84,7 +85,8 @@
     const left=a.map(key).sort(),right=b.map(key).sort();
     return left.every((k,i)=>k===right[i]);
   }
-  function raceAt(day) {return RACES.filter(x=>x.date===day && display[x.category]);}
+  function raceFlag(x){return x.category==='centralTurf'?(x.grade==='GⅡ'?'g2':x.grade==='GⅢ'?'g3':''):x.category;}
+  function raceAt(day) {const order={central:0,local:1,g2:2,g3:3};return RACES.filter(x=>x.date===day && display[raceFlag(x)]).sort((a,b)=>order[raceFlag(a)]-order[raceFlag(b)]);}
   function latestHolidayYear(){return Math.max(0,...Object.keys(HOLIDAYS).map(x=>Number(x.slice(0,4))));}
   function latestRaceYear(){return Math.max(0,...RACES.map(x=>Number(x.date.slice(0,4))));}
   const TODAY = () => new Date();
@@ -99,7 +101,7 @@
     settingsOverlay:el('settingsOverlay'),templateList:el('templateList'),templateForm:el('templateForm'),templateTitle:el('templateTitle'),templatePalette:el('templatePalette'),
     saveTemplateBtn:el('saveTemplateBtn'),cancelTemplateBtn:el('cancelTemplateBtn'),jumpOverlay:el('jumpOverlay'),jumpForm:el('jumpForm'),
     jumpYear:el('jumpYear'),jumpMonth:el('jumpMonth'),toast:el('toast'),toastText:el('toastText'),undoBtn:el('undoBtn'),
-    showCentral:el('showCentral'),showLocal:el('showLocal'),holidayStatus:el('holidayStatus'),raceStatus:el('raceStatus'),
+    showCentral:el('showCentral'),showLocal:el('showLocal'),showG2:el('showG2'),showG3:el('showG3'),holidayStatus:el('holidayStatus'),raceStatus:el('raceStatus'),
     recordOverlay:el('recordOverlay'),recordHeading:el('recordHeading'),recordForm:el('recordForm'),
     recordTitle:el('recordTitle'),recordBody:el('recordBody'),recordPalette:el('recordPalette'),
     recordFormHeading:el('recordFormHeading'),saveRecordBtn:el('saveRecordBtn'),deleteRecordBtn:el('deleteRecordBtn'),
@@ -225,14 +227,14 @@
         });
         if(entries.length>3)btn.append(make('span','event-extra',`＋${entries.length-3}件`));
       }else{
-        // 従来どおり予定を優先し、3件までの空き枠にGⅠ日程を表示する。
+        // 従来どおり予定を優先し、3件までの空き枠に競馬日程を表示する。
         const races=raceAt(key),count=Math.min(3,entries.length);
         entries.slice(0,count).forEach(e=>{
           const pill=make('span','event-pill',(e.time?e.time+' ':'')+e.title);
           pill.style.setProperty('--event-color',colorHex(e.color));btn.append(pill);
         });
         races.slice(0,3-count).forEach(r=>{
-          const pill=make('span','race-pill'+(r.category==='local'?' local':''),shortRaceName(r.name));
+          const pill=make('span','race-pill'+(r.category==='local'?' local':''),(r.category==='centralTurf'?r.grade+' ':'')+shortRaceName(r.name));
           pill.title=`${r.grade} ${r.name}（${r.venue}）`;btn.append(pill);
         });
         const allCount=entries.length+races.length;
@@ -386,7 +388,7 @@
     const raceContainer=el('raceDetails');raceContainer.replaceChildren();
     const races=raceAt(selectedDate);
     if(races.length){
-      raceContainer.append(make('div','section-heading','競馬のGⅠ開催日'));
+      raceContainer.append(make('div','section-heading','競馬の重賞開催日'));
       for(const race of races){
         const line=make('div','race-detail'+(race.category==='local'?' local':''));
         line.append(make('span','race-label',race.category==='local'?'地方 '+race.grade:'中央 '+race.grade));
@@ -746,10 +748,10 @@
     resetTemplateForm();renderTemplates();
   });
   refs.cancelTemplateBtn.addEventListener('click',resetTemplateForm);
-  function showSettings(){resetTemplateForm();renderTemplates();refs.showCentral.checked=display.central;refs.showLocal.checked=display.local;renderOfficialStatus();showOverlay(refs.settingsOverlay);}
+  function showSettings(){resetTemplateForm();renderTemplates();refs.showCentral.checked=display.central;refs.showLocal.checked=display.local;refs.showG2.checked=display.g2;refs.showG3.checked=display.g3;renderOfficialStatus();showOverlay(refs.settingsOverlay);}
   el('settingsBtn').addEventListener('click',showSettings);
 
-  for(const [name,field] of [['central','showCentral'],['local','showLocal']]){
+  for(const [name,field] of [['central','showCentral'],['local','showLocal'],['g2','showG2'],['g3','showG3']]){
     refs[field].addEventListener('change',()=>{
       display[name]=refs[field].checked;
       try{localStorage.setItem(DISPLAY_KEY,JSON.stringify(display));}
@@ -785,7 +787,7 @@
         }
       }
       if(r.status==='fulfilled' && r.value.version===1 && Array.isArray(r.value.races) && r.value.races.length>=10){
-        const valid=r.value.races.every(x=>x&&isRealDate(x.date)&&typeof x.name==='string'&&x.name.length<90&&typeof x.venue==='string'&&x.venue.length<40&&(x.category==='central'||x.category==='local')&&typeof x.grade==='string'&&x.grade.length<15);
+        const valid=r.value.races.every(x=>x&&isRealDate(x.date)&&typeof x.name==='string'&&x.name.length<90&&typeof x.venue==='string'&&x.venue.length<40&&(x.category==='central'||x.category==='local'||(x.category==='centralTurf'&&x.surface==='turf'&&['GⅡ','GⅢ'].includes(x.grade)))&&typeof x.grade==='string'&&x.grade.length<15);
         if(valid){
           fetched++;
           const newRevision=typeof r.value.updatedAt==='string'?r.value.updatedAt:'';
