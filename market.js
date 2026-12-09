@@ -469,6 +469,8 @@
       if(!item||item.date!==date||typeof item.finished_at!=='string'||!/(Z|[+-]\d\d:\d\d)$/.test(item.finished_at))return;
       const finished=Date.parse(item.finished_at);
       if(!Number.isFinite(finished)||finished<Date.parse(date+'T15:30:00+09:00')||finished>Date.now())return;
+      if(item.result==='unknown')snapshot.reasons.set(date,'原因未確認：処理結果が不明と記録されています。');
+      if(item.result==='saved')snapshot.reasons.set(date,'保存成功の処理記録があります。クラウドの終値は今回の読み取りで未確認です。');
       if(item.stage==='acquire_or_validate'&&item.result==='failed')
         snapshot.reasons.set(date,'終値の取得・検証に失敗（処理記録あり）。');
       if(item.stage==='cloud_insert'&&item.result==='rejected'&&item.verified_all_three===true)
