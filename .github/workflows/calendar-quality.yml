@@ -1,0 +1,44 @@
+name: Calendar browser verification
+on:
+  pull_request:
+    paths:
+      - '**.js'
+      - '**.html'
+      - '**.css'
+      - 'data/**'
+      - 'quality/**'
+      - '.github/workflows/calendar-quality.yml'
+permissions:
+  contents: read
+jobs:
+  browser-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+        working-directory: quality
+      - run: npx playwright install --with-deps chromium --only-shell
+        working-directory: quality
+      - run: node scripts/test_official_data.cjs
+      - run: npm test
+        working-directory: quality
+      - name: Compare startup with pull request base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/calendar-base" "$BASE_SHA"
+          node quality/startup.mjs "$RUNNER_TEMP/calendar-base" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/calendar-perf"
+          cat "$RUNNER_TEMP/calendar-perf/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: calendar-startup
+          path: ${{ runner.temp }}/calendar-perf
+          if-no-files-found: error
+          retention-days: 14
