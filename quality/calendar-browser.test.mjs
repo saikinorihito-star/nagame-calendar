@@ -134,3 +134,34 @@ test('per-date diagnostic distinguishes cloud absence, same-date difference, exc
  await expectStatus('2026-12-03','取得エラー');
  assert.deepEqual(await page.evaluate(()=>window.MarketArchive.getAll()),stored);
 });
+
+test('unconfigured date opens setup in place, then pulls closes and preserves the diary draft',async t=>{
+ const page=await visit(t);
+ const rows=[{date:'2026-12-04',nikkei:59354.99,nikkeiChange:-657.34,topix:3870.89,topixChange:-22.35,growth250:675.77,growth250Change:-8.84}];
+ let calls=0;
+ await page.route('**/rest/v1/rpc/nagame_read_market_closes?*',r=>{calls++;return r.fulfill({status:200,json:rows})});
+ await page.locator('#showRecordsBtn').click();
+ await page.locator('button[data-date="2026-12-04"]').click();
+ const sheet=page.locator('#recordOverlay');
+ await sheet.locator('#recordTitle').fill('日記の下書き');
+ await sheet.locator('#recordBody').fill('編集中');
+ const setup=sheet.getByRole('button',{name:'自動同期を設定'});
+ await setup.click();
+ const code=sheet.getByRole('textbox',{name:'本人専用の同期コード'});
+ await code.waitFor({state:'visible'});
+ assert.equal(await code.evaluate(el=>el===document.activeElement),true);
+ assert.equal(calls,0,'Opening settings must not attempt a sync');
+ await code.fill('too-short');
+ assert.equal(calls,0,'An incomplete code must not be sent');
+ await code.fill('x'.repeat(43));
+ await sheet.locator('#marketDailyValues').filter({hasText:'59,354.99'}).waitFor();
+ assert.equal(await code.isVisible(),false);
+ assert.equal(await sheet.getByRole('button',{name:'今すぐ株価を同期'}).count(),1);
+ assert.equal(await sheet.locator('#recordTitle').inputValue(),'日記の下書き');
+ assert.equal(await sheet.locator('#recordBody').inputValue(),'編集中');
+ assert.ok(calls>=1);
+ await sheet.locator('.close-btn').click();
+ await page.locator('#marketHistoryBtn').click();
+ await page.getByRole('button',{name:'自動同期の設定'}).click();
+ await page.locator('#marketHistoryOverlay').getByRole('textbox',{name:'本人専用の同期コード'}).waitFor();
+});

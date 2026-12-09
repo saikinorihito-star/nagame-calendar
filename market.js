@@ -198,6 +198,10 @@
     }
   }
   function openHistory(){
+    if(syncConfig.parentNode!==syncPanel){
+      syncPanel.insertBefore(syncConfig,diagnostic);
+      syncConfig.classList.add('hidden');
+    }
     history();renderSyncDiagnostic();
     el('marketHistoryOverlay').classList.remove('hidden');
     document.body.style.overflow='hidden';
@@ -477,7 +481,17 @@
 
   el('marketHistoryList').before(syncPanel);
   syncStatus.textContent=readSyncCode()?'自動同期を設定済み。起動時に確認します。':'未設定：本人専用の同期コードを登録してください。';
-  syncToggle.addEventListener('click',()=>syncConfig.classList.toggle('hidden'));
+  function showSyncSetup(anchor=null){
+    if(anchor)anchor.after(syncConfig);
+    else if(syncConfig.parentNode!==syncPanel)syncPanel.insertBefore(syncConfig,diagnostic);
+    syncConfig.classList.remove('hidden');
+    syncInput.focus({preventScroll:true});
+    syncInput.scrollIntoView({block:'nearest'});
+  }
+  syncToggle.addEventListener('click',()=>{
+    if(syncConfig.parentNode===syncPanel&&!syncConfig.classList.contains('hidden'))syncConfig.classList.add('hidden');
+    else showSyncSetup();
+  });
   let syncRunning=false,lastSyncAttempt=0,syncGeneration=0,syncPending=false;
   async function fetchSyncRows(code){
     const all=[];let after='1900-01-01';
@@ -525,7 +539,7 @@
       lastDiagnostic={at:stamp(),error:readSucceeded?'端末への保存を確認できません。':'取得エラー：クラウドの終値を確認できませんでした。'};
       syncStatus.textContent='同期できませんでした。既存の記録は保持しています。'+err.message;
     }}
-    finally{syncRunning=false;syncNow.disabled=false;renderSyncDiagnostic();if(syncPending){syncPending=false;if(readSyncCode())void syncMarket(true);}}
+    finally{syncRunning=false;syncNow.disabled=false;renderSyncDiagnostic();refreshDailyStatus();if(syncPending){syncPending=false;if(readSyncCode())void syncMarket(true);}}
   }
   function registerSyncCode(showError=false){
     const code=syncInput.value.replace(/\s/g,'');
@@ -536,7 +550,7 @@
     try{
       localStorage.setItem(SYNC_CODE_KEY,code);syncGeneration++;lastDiagnostic=null;renderSyncDiagnostic();
       syncInput.value='';syncFeedback.textContent='';syncInput.blur();syncConfig.classList.add('hidden');
-      syncStatus.textContent='同期コードを登録しました。検証済みの終値を確認します。';
+      syncStatus.textContent='同期コードを登録しました。検証済みの終値を確認します。';refreshDailyStatus();
       void syncMarket(true);return true;
     }catch(err){syncFeedback.textContent='設定を保存できませんでした。';syncStatus.textContent=syncFeedback.textContent;return false;}
   }
@@ -544,14 +558,35 @@
   syncInput.addEventListener('input',()=>{syncFeedback.textContent='';registerSyncCode(false);});
   syncInput.addEventListener('change',()=>{if(syncInput.value)registerSyncCode(false);});
   syncForget.addEventListener('click',()=>{
-    try{localStorage.removeItem(SYNC_CODE_KEY);syncGeneration++;syncPending=false;lastDiagnostic=null;renderSyncDiagnostic();syncInput.value='';syncFeedback.textContent='';syncStatus.textContent='自動同期を解除しました。登録済みの終値は残ります。';}
+    try{localStorage.removeItem(SYNC_CODE_KEY);syncGeneration++;syncPending=false;lastDiagnostic=null;renderSyncDiagnostic();syncInput.value='';syncFeedback.textContent='';syncStatus.textContent='自動同期を解除しました。登録済みの終値は残ります。';refreshDailyStatus();}
     catch(err){syncStatus.textContent='設定を解除できませんでした。';}
   });
-  syncNow.addEventListener('click',()=>syncMarket(true));
+  syncNow.addEventListener('click',()=>{if(!syncCodeValid(readSyncCode()))showSyncSetup();else void syncMarket(true);});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncMarket();});
   window.addEventListener('online',()=>syncMarket());
-  setInterval(()=>{if(!document.hidden&&readSyncCode())syncMarket();},1800000);
+  setInterval(()=>{if(!document.hidden&&readSyncCode())syncMarket();},300000);
   if(readSyncCode())setTimeout(()=>syncMarket(),0);
 
-  window.MarketArchive={showForDate,getAll:snapshot,replaceAll,validateAll};
+  const dailySyncButton=makeSyncButton('今すぐ株価を同期');
+  const dailySyncStatus=document.createElement('p');dailySyncStatus.className='market-hint';dailySyncStatus.setAttribute('role','status');
+  el('marketDailyValues').before(dailySyncButton,dailySyncStatus);
+  function refreshDailyStatus(){
+    dailySyncButton.textContent=syncCodeValid(readSyncCode())?'今すぐ株価を同期':'自動同期を設定';
+    dailySyncStatus.textContent=syncStatus.textContent;
+  }
+  refreshDailyStatus();
+  dailySyncButton.addEventListener('click',async()=>{
+    if(!syncCodeValid(readSyncCode())){showSyncSetup(dailySyncStatus);return;}
+    await syncMarket(true);refreshDailyStatus();
+  });
+  const openMarketDate=date=>{
+    showForDate(date);
+    refreshDailyStatus();
+    if(realDate(date)&&isTradingDate(date)&&readSyncCode()){
+      void syncMarket(!records.has(date)&&!syncRunning&&Date.now()-lastSyncAttempt>15000).finally(refreshDailyStatus);
+    }
+  };
+  window.addEventListener('pageshow',()=>{void syncMarket(true).finally(refreshDailyStatus);});
+  window.addEventListener('focus',()=>{void syncMarket().finally(refreshDailyStatus);});
+  window.MarketArchive={showForDate:openMarketDate,getAll:snapshot,replaceAll,validateAll};
 })();
