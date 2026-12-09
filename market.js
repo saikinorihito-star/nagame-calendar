@@ -198,7 +198,7 @@
     }
   }
   function openHistory(){
-    history();
+    history();renderSyncDiagnostic();
     el('marketHistoryOverlay').classList.remove('hidden');
     document.body.style.overflow='hidden';
   }
@@ -405,15 +405,15 @@
       if(parsed.version!==1)throw Error('終値データの形式が異なります');
       next=validateAll(parsed.entries);
     }
-    let added=0;
+    const addedDates=new Set();
     for(const row of rows){
-      if(!next.has(row.date)&&!skip.has(row.date)){next.set(row.date,row);added++;}
+      if(!next.has(row.date)&&!skip.has(row.date)){next.set(row.date,row);addedDates.add(row.date);}
     }
-    if(added)persist(next);
+    if(addedDates.size)persist(next);
     else if(disk){records.clear();for(const [key,value] of next)records.set(key,value);}
     if(chosenDate&&el('marketForm').classList.contains('hidden'))showForDate(chosenDate);
     if(!el('marketHistoryOverlay').classList.contains('hidden'))history();
-    return added;
+    return addedDates;
   }
   // Configuration stays on this device; only the read-only code is sent via HTTPS POST.
   const syncPanel=document.createElement('div');
@@ -429,7 +429,52 @@
   const syncHint=document.createElement('p');syncHint.className='market-hint';syncHint.textContent='コードを貼り付けるだけで登録・同期します。自動で始まらない場合は登録ボタンを押してください。';
   const syncFeedback=document.createElement('p');syncFeedback.className='market-hint';syncFeedback.setAttribute('role','status');syncFeedback.setAttribute('aria-live','polite');
   syncConfig.append(syncHint,syncInput,syncSet,syncFeedback,syncForget);
-  syncPanel.append(syncTitle,syncStatus,syncNow,syncToggle,syncConfig);
+  const diagnostic=document.createElement('details');
+  const diagnosticTitle=document.createElement('summary');diagnosticTitle.textContent='日付ごとの同期状況';
+  const dateLabel=document.createElement('label');dateLabel.textContent='確認する日付';
+  const diagnosticDate=document.createElement('input');diagnosticDate.type='date';diagnosticDate.className='time-input';
+  diagnosticDate.style.display='block';diagnosticDate.style.minHeight='44px';diagnosticDate.style.fontSize='16px';
+  dateLabel.append(diagnosticDate);
+  const diagnosis=document.createElement('p');diagnosis.className='market-hint';
+  diagnosis.setAttribute('role','status');diagnosis.setAttribute('aria-live','polite');
+  const lastChecked=document.createElement('p');lastChecked.className='market-hint';
+  diagnostic.append(diagnosticTitle,dateLabel,diagnosis,lastChecked);
+  syncPanel.append(syncTitle,syncStatus,syncNow,syncToggle,syncConfig,diagnostic);
+  let lastDiagnostic=null;
+  function recentFinishedSession(){
+    const now=currentJst();
+    return now.time>='15:30'&&isTradingDate(now.date)?now.date:previousOpenDay(now.date);
+  }
+  function renderSyncDiagnostic(){
+    if(!diagnostic.open)return;
+    const date=diagnosticDate.value, now=currentJst();
+    diagnosticDate.max=now.date;
+    lastChecked.textContent=lastDiagnostic?.at?'最終確認（日本時間）：'+lastDiagnostic.at:'';
+    const status=text=>{diagnosis.textContent=text;};
+    if(!realDate(date))return status('確認する日付を選んでください。');
+    if(!isTradingDate(date))return status('休場日：終値の登録はありません。');
+    if(date>now.date||(date===now.date&&now.time<'15:30'))return status('終値確定前：この日はまだ確認できません。');
+    if(!syncCodeValid(readSyncCode()))return status('未設定：この端末の自動取り込みは設定されていません。');
+    if(syncRunning&&!lastDiagnostic)return status('クラウドを確認中です。');
+    if(!lastDiagnostic)return status('未確認：「今すぐ株価を同期」で、この日付を確認できます。');
+    if(lastDiagnostic.error)return status(lastDiagnostic.error);
+    try{
+      const raw=localStorage.getItem(STORAGE_KEY),stored=raw?JSON.parse(raw):null;
+      if(stored&&stored.version!==1)throw Error('端末の保存形式が異なります');
+      const local=stored?validateAll(stored.entries).get(date):null;
+      const cloud=lastDiagnostic.rows.get(date);
+      if(!local&&readSkipped().has(date))return status('端末で除外：削除済みのため、自動登録しません。');
+      if(!cloud)return status(local?'対象日がクラウドにない：端末の記録は保持しています。':'対象日がクラウドにない：この端末にも記録がありません。');
+      if(!local)return status('端末に未保存：再度同期して確認してください。');
+      if(METRICS.some(m=>local[m.id]!==cloud[m.id]||local[m.id+'Change']!==cloud[m.id+'Change']))
+        return status('端末の値を保持（差異あり）：終値または前日比がクラウドと異なります。上書きしていません。');
+      return status(lastDiagnostic.added.has(date)?'新規保存：この端末に登録しました。':'一致：3指数の終値・前日比がクラウドと一致しています。');
+    }catch{return status('端末の記録を確認できません。上書きはしていません。');}
+  }
+  diagnostic.addEventListener('toggle',()=>{if(diagnostic.open){diagnosticDate.value ||= recentFinishedSession();renderSyncDiagnostic();}});
+  diagnosticDate.addEventListener('input',renderSyncDiagnostic);
+  window.addEventListener('storage',e=>{if(e.key===STORAGE_KEY||e.key===SYNC_SKIP_KEY)renderSyncDiagnostic();});
+
   el('marketHistoryList').before(syncPanel);
   syncStatus.textContent=readSyncCode()?'自動同期を設定済み。起動時に確認します。':'未設定：本人専用の同期コードを登録してください。';
   syncToggle.addEventListener('click',()=>syncConfig.classList.toggle('hidden'));
@@ -466,13 +511,21 @@
     if(loadError){syncStatus.textContent=loadError;return;}
     syncRunning=true;lastSyncAttempt=Date.now();const generation=syncGeneration;
     syncStatus.textContent='検証済みの終値を確認中…';syncNow.disabled=true;
+    lastDiagnostic=null;renderSyncDiagnostic();
+    let readSucceeded=false;
+    const stamp=()=>{const {date,time}=currentJst();return date+' '+time;};
     try{
       const rows=await fetchSyncRows(code);
       if(generation!==syncGeneration||code!==readSyncCode())return;
+      readSucceeded=true;
       const added=mergeSyncRows(rows);
-      syncStatus.textContent=added?added+'営業日分を自動登録しました。':'同期完了：新しい未登録データはありません。';
-    }catch(err){if(generation===syncGeneration)syncStatus.textContent='同期できませんでした。既存の記録は保持しています。'+err.message;}
-    finally{syncRunning=false;syncNow.disabled=false;if(syncPending){syncPending=false;if(readSyncCode())void syncMarket(true);}}
+      lastDiagnostic={at:stamp(),rows:new Map(rows.map(row=>[row.date,row])),added};
+      syncStatus.textContent=added.size?added.size+'営業日分を自動登録しました。':'同期完了：新しい未登録データはありません。';
+    }catch(err){if(generation===syncGeneration){
+      lastDiagnostic={at:stamp(),error:readSucceeded?'端末への保存を確認できません。':'取得エラー：クラウドの終値を確認できませんでした。'};
+      syncStatus.textContent='同期できませんでした。既存の記録は保持しています。'+err.message;
+    }}
+    finally{syncRunning=false;syncNow.disabled=false;renderSyncDiagnostic();if(syncPending){syncPending=false;if(readSyncCode())void syncMarket(true);}}
   }
   function registerSyncCode(showError=false){
     const code=syncInput.value.replace(/\s/g,'');
@@ -481,7 +534,7 @@
       return false;
     }
     try{
-      localStorage.setItem(SYNC_CODE_KEY,code);syncGeneration++;
+      localStorage.setItem(SYNC_CODE_KEY,code);syncGeneration++;lastDiagnostic=null;renderSyncDiagnostic();
       syncInput.value='';syncFeedback.textContent='';syncInput.blur();syncConfig.classList.add('hidden');
       syncStatus.textContent='同期コードを登録しました。検証済みの終値を確認します。';
       void syncMarket(true);return true;
@@ -491,7 +544,7 @@
   syncInput.addEventListener('input',()=>{syncFeedback.textContent='';registerSyncCode(false);});
   syncInput.addEventListener('change',()=>{if(syncInput.value)registerSyncCode(false);});
   syncForget.addEventListener('click',()=>{
-    try{localStorage.removeItem(SYNC_CODE_KEY);syncGeneration++;syncPending=false;syncInput.value='';syncFeedback.textContent='';syncStatus.textContent='自動同期を解除しました。登録済みの終値は残ります。';}
+    try{localStorage.removeItem(SYNC_CODE_KEY);syncGeneration++;syncPending=false;lastDiagnostic=null;renderSyncDiagnostic();syncInput.value='';syncFeedback.textContent='';syncStatus.textContent='自動同期を解除しました。登録済みの終値は残ります。';}
     catch(err){syncStatus.textContent='設定を解除できませんでした。';}
   });
   syncNow.addEventListener('click',()=>syncMarket(true));

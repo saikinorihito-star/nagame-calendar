@@ -102,3 +102,35 @@ test('mocked cloud sync distinguishes empty, successful and failed reads without
  await sync.click();await status.filter({hasText:'既存の記録は保持'}).waitFor();
  assert.equal(await history.count(),2);
 });
+
+test('per-date diagnostic distinguishes cloud absence, same-date difference, exclusion and errors',async t=>{
+ const page=await visit(t);
+ const row=(date,nikkei=14000,nikkeiChange=8)=>({date,nikkei,nikkeiChange,topix:1200,topixChange:1,growth250:500,growth250Change:-1});
+ let response={status:200,rows:[row('2026-12-01'),row('2026-12-02'),row('2026-12-03',14000,9),row('2026-12-04')]};
+ await page.route('**/rest/v1/rpc/nagame_read_market_closes?*',r=>r.fulfill({status:response.status,json:response.rows}));
+ await page.evaluate(rows=>{
+  window.MarketArchive.replaceAll(rows);
+  localStorage.setItem('nagame-market-sync-deleted-v1',JSON.stringify(['2026-12-04']));
+ },[row('2026-11-30'),row('2026-12-02'),row('2026-12-03')]);
+ await page.locator('#showRecordsBtn').click();await page.locator('#marketHistoryBtn').click();
+ const details=page.locator('#marketHistoryOverlay details').filter({hasText:'日付ごとの同期状況'});
+ await details.locator('summary').click();
+ const input=details.locator('input[type="date"]'),status=details.getByRole('status');
+ const expectStatus=async(date,message)=>{await input.fill(date);await status.filter({hasText:message}).waitFor({timeout:4000});};
+ await expectStatus('2026-12-05','休場日');
+ await expectStatus('2026-12-03','未設定');
+ await page.getByRole('button',{name:'自動同期の設定'}).click();
+ await page.getByRole('textbox',{name:'本人専用の同期コード'}).fill('x'.repeat(43));
+ await expectStatus('2026-12-03','端末の値を保持（差異あり）');
+ await expectStatus('2026-12-02','一致');
+ await expectStatus('2026-12-01','新規保存');
+ await expectStatus('2026-12-04','端末で除外');
+ await expectStatus('2026-11-30','対象日がクラウドにない：端末の記録は保持');
+ await expectStatus('2026-11-27','対象日がクラウドにない：この端末にも記録がありません');
+ const stored=await page.evaluate(()=>window.MarketArchive.getAll());
+ assert.equal(stored.find(x=>x.date==='2026-12-03').nikkeiChange,8);
+ assert.equal(stored.some(x=>x.date==='2026-12-04'),false);
+ response={status:503,rows:[]};await page.getByRole('button',{name:'今すぐ株価を同期'}).click();
+ await expectStatus('2026-12-03','取得エラー');
+ assert.deepEqual(await page.evaluate(()=>window.MarketArchive.getAll()),stored);
+});
