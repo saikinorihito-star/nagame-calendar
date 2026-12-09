@@ -497,8 +497,22 @@
   syncNow.addEventListener('click',()=>syncMarket(true));
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncMarket();});
   window.addEventListener('online',()=>syncMarket());
-  setInterval(()=>{if(!document.hidden&&readSyncCode())syncMarket();},1800000);
+  setInterval(()=>{if(!document.hidden&&readSyncCode())syncMarket();},300000);
   if(readSyncCode())setTimeout(()=>syncMarket(),0);
 
-  window.MarketArchive={showForDate,getAll:snapshot,replaceAll,validateAll};
+  const dailySyncButton=makeSyncButton('今すぐ株価を同期');
+  const dailySyncStatus=document.createElement('p');dailySyncStatus.className='market-hint';dailySyncStatus.setAttribute('role','status');
+  el('marketDailyValues').before(dailySyncButton,dailySyncStatus);
+  const refreshDailyStatus=()=>{dailySyncStatus.textContent=syncStatus.textContent;};
+  dailySyncButton.addEventListener('click',async()=>{await syncMarket(true);refreshDailyStatus();});
+  const openMarketDate=date=>{
+    showForDate(date);
+    refreshDailyStatus();
+    if(realDate(date)&&isTradingDate(date)&&readSyncCode()){
+      void syncMarket(!records.has(date)&&!syncRunning&&Date.now()-lastSyncAttempt>15000).finally(refreshDailyStatus);
+    }
+  };
+  window.addEventListener('pageshow',()=>{void syncMarket(true).finally(refreshDailyStatus);});
+  window.addEventListener('focus',()=>{void syncMarket().finally(refreshDailyStatus);});
+  window.MarketArchive={showForDate:openMarketDate,getAll:snapshot,replaceAll,validateAll};
 })();
