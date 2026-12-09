@@ -108,6 +108,12 @@ test('per-date diagnostic distinguishes cloud absence, same-date difference, exc
  const row=(date,nikkei=14000,nikkeiChange=8)=>({date,nikkei,nikkeiChange,topix:1200,topixChange:1,growth250:500,growth250Change:-1});
  let response={status:200,rows:[row('2026-12-01'),row('2026-12-02'),row('2026-12-03',14000,9),row('2026-12-04')]};
  await page.route('**/rest/v1/rpc/nagame_read_market_closes?*',r=>r.fulfill({status:response.status,json:response.rows}));
+ await page.route('**/rpc/nagame_read_market_outcome',route=>{
+  const date=route.request().postDataJSON().session_date;
+  const item=date==='2026-11-25'?{stage:'acquire_or_validate',result:'failed'}:
+    {stage:'cloud_insert',result:'rejected',verified_all_three:date==='2026-11-26'};
+  return route.fulfill({json:{date,finished_at:date+'T16:00:00+09:00',...item}});
+ });
  await page.evaluate(rows=>{
   window.MarketArchive.replaceAll(rows);
   localStorage.setItem('nagame-market-sync-deleted-v1',JSON.stringify(['2026-12-04']));
@@ -125,13 +131,15 @@ test('per-date diagnostic distinguishes cloud absence, same-date difference, exc
  await expectStatus('2026-12-02','一致');
  await expectStatus('2026-12-01','新規保存');
  await expectStatus('2026-12-04','端末で除外');
- await expectStatus('2026-11-30','対象日がクラウドにない：端末の記録は保持');
- await expectStatus('2026-11-27','対象日がクラウドにない：この端末にも記録がありません');
+ await expectStatus('2026-11-30','原因未確認。 端末の記録は保持');
+ await expectStatus('2026-11-27','原因未確認。 この端末にも記録がありません');
+ await expectStatus('2026-11-25','終値の取得・検証に失敗');
+ await expectStatus('2026-11-26','クラウド保存に失敗');
  const stored=await page.evaluate(()=>window.MarketArchive.getAll());
  assert.equal(stored.find(x=>x.date==='2026-12-03').nikkeiChange,8);
  assert.equal(stored.some(x=>x.date==='2026-12-04'),false);
  response={status:503,rows:[]};await page.getByRole('button',{name:'今すぐ株価を同期'}).click();
- await expectStatus('2026-12-03','取得エラー');
+ await expectStatus('2026-12-03','クラウドの終値を読み取れません');
  assert.deepEqual(await page.evaluate(()=>window.MarketArchive.getAll()),stored);
 });
 
@@ -155,6 +163,7 @@ test('unconfigured date opens setup in place, then pulls closes and preserves th
  assert.equal(calls,0,'An incomplete code must not be sent');
  await code.fill('x'.repeat(43));
  await sheet.locator('#marketDailyValues').filter({hasText:'59,354.99'}).waitFor();
+ await sheet.getByRole('status').filter({hasText:'クラウド保存済み'}).waitFor();
  assert.equal(await code.isVisible(),false);
  assert.equal(await sheet.getByRole('button',{name:'今すぐ株価を同期'}).count(),1);
  assert.equal(await sheet.locator('#recordTitle').inputValue(),'日記の下書き');
@@ -164,4 +173,24 @@ test('unconfigured date opens setup in place, then pulls closes and preserves th
  await page.locator('#marketHistoryBtn').click();
  await page.getByRole('button',{name:'自動同期の設定'}).click();
  await page.locator('#marketHistoryOverlay').getByRole('textbox',{name:'本人専用の同期コード'}).waitFor();
+});
+
+test('date sheet diagnoses a missing close across the JST close boundary',async t=>{
+ const page=await visit(t);
+ await page.clock.setFixedTime(new Date('2026-12-04T06:29:00Z'));
+ await page.route('**/rpc/nagame_read_market_closes?*',r=>r.fulfill({json:[]}));
+ let reason=null;
+ await page.route('**/rpc/nagame_read_market_outcome',r=>r.fulfill({body:JSON.stringify(reason),contentType:'application/json'}));
+ await page.locator('#showRecordsBtn').click();
+ await page.locator('button[data-date="2026-12-04"]').click();
+ const sheet=page.locator('#recordOverlay');
+ await sheet.getByRole('button',{name:'自動同期を設定'}).click();
+ await sheet.getByRole('textbox',{name:'本人専用の同期コード'}).fill('x'.repeat(43));
+ const status=text=>sheet.getByRole('status').filter({hasText:text}).waitFor();
+ await status('終値確定前');
+ await page.clock.setFixedTime(new Date('2026-12-04T06:30:00Z'));
+ const sync=sheet.getByRole('button',{name:'今すぐ株価を同期'});
+ await sync.click();await status('原因未確認');
+ reason={date:'2026-12-04',finished_at:'2026-12-04T15:30:00+09:00',stage:'cloud_insert',result:'rejected',verified_all_three:true};
+ await sync.click();await status('クラウド保存に失敗');
 });

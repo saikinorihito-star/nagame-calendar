@@ -449,31 +449,70 @@
     const now=currentJst();
     return now.time>='15:30'&&isTradingDate(now.date)?now.date:previousOpenDay(now.date);
   }
+  // Read only the selected session's latest terminal outcome from the existing task.
+  function missingCloseReason(date,snapshot){
+    if(!snapshot.reasons.has(date)){
+      snapshot.reasons.set(date,'原因未確認。');
+      void readReason(date,snapshot,readSyncCode());
+    }
+    return snapshot.reasons.get(date);
+  }
+  async function readReason(date,snapshot,code){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+    try{
+      const response=await fetch(SYNC_URL.replace(/nagame_read_market_closes$/,'nagame_read_market_outcome'),{
+        method:'POST',headers:{apikey:SYNC_PUBLIC_KEY,'Content-Type':'application/json'},
+        body:JSON.stringify({read_code:code,session_date:date}),cache:'no-store',credentials:'omit',signal:controller.signal
+      });
+      if(!response.ok)return;
+      const item=await response.json();
+      if(!item||item.date!==date||typeof item.finished_at!=='string'||!/(Z|[+-]\d\d:\d\d)$/.test(item.finished_at))return;
+      const finished=Date.parse(item.finished_at);
+      if(!Number.isFinite(finished)||finished<Date.parse(date+'T15:30:00+09:00')||finished>Date.now())return;
+      if(item.stage==='acquire_or_validate'&&item.result==='failed')
+        snapshot.reasons.set(date,'終値の取得・検証に失敗（処理記録あり）。');
+      if(item.stage==='cloud_insert'&&item.result==='rejected'&&item.verified_all_three===true)
+        snapshot.reasons.set(date,'3指数の終値は検証済みですが、クラウド保存に失敗（保存拒否の記録あり）。');
+    }catch{/* Missing, inaccessible or ambiguous evidence keeps the cause unknown. */}
+    finally{
+      clearTimeout(timer);
+      if(snapshot===lastDiagnostic){renderSyncDiagnostic();refreshDailyStatus();}
+    }
+  }
   function renderSyncDiagnostic(){
     if(!diagnostic.open)return;
     const date=diagnosticDate.value, now=currentJst();
     diagnosticDate.max=now.date;
     lastChecked.textContent=lastDiagnostic?.at?'最終確認（日本時間）：'+lastDiagnostic.at:'';
-    const status=text=>{diagnosis.textContent=text;};
-    if(!realDate(date))return status('確認する日付を選んでください。');
-    if(!isTradingDate(date))return status('休場日：終値の登録はありません。');
-    if(date>now.date||(date===now.date&&now.time<'15:30'))return status('終値確定前：この日はまだ確認できません。');
-    if(!syncCodeValid(readSyncCode()))return status('未設定：この端末の自動取り込みは設定されていません。');
-    if(syncRunning&&!lastDiagnostic)return status('クラウドを確認中です。');
-    if(!lastDiagnostic)return status('未確認：「今すぐ株価を同期」で、この日付を確認できます。');
-    if(lastDiagnostic.error)return status(lastDiagnostic.error);
+    diagnosis.textContent=dateDiagnosis(date);
+  }
+  function dateDiagnosis(date){
+    const now=currentJst();
+    if(!realDate(date))return '確認する日付を選んでください。';
+    if(!isTradingDate(date))return '休場日：終値の登録はありません。';
+    if(date>now.date||(date===now.date&&now.time<'15:30'))return '終値確定前：この日はまだ確認できません。';
+    if(!syncCodeValid(readSyncCode()))return '未設定：この端末の自動取り込みは設定されていません。';
+    if(syncRunning&&!lastDiagnostic)return 'クラウドを確認中です。';
+    if(!lastDiagnostic)return '未確認：「今すぐ株価を同期」で、この日付を確認できます。';
+    if(lastDiagnostic.error)return lastDiagnostic.error;
+    if(lastDiagnostic.deviceError&&lastDiagnostic.rows.has(date))return 'クラウド保存済み。端末への保存を確認できません。';
     try{
       const raw=localStorage.getItem(STORAGE_KEY),stored=raw?JSON.parse(raw):null;
       if(stored&&stored.version!==1)throw Error('端末の保存形式が異なります');
       const local=stored?validateAll(stored.entries).get(date):null;
       const cloud=lastDiagnostic.rows.get(date);
-      if(!local&&readSkipped().has(date))return status('端末で除外：削除済みのため、自動登録しません。');
-      if(!cloud)return status(local?'対象日がクラウドにない：端末の記録は保持しています。':'対象日がクラウドにない：この端末にも記録がありません。');
-      if(!local)return status('端末に未保存：再度同期して確認してください。');
+      const skipped=!local&&readSkipped().has(date);
+      if(!cloud){
+        const reason=missingCloseReason(date,lastDiagnostic);
+        return reason+' '+(local?'端末の記録は保持しています。':skipped?'端末で除外しています。':'この端末にも記録がありません。');
+      }
+      const saved='クラウド保存済み。';
+      if(skipped)return saved+'端末で除外：削除済みのため、自動登録しません。';
+      if(!local)return saved+'端末に未保存です。';
       if(METRICS.some(m=>local[m.id]!==cloud[m.id]||local[m.id+'Change']!==cloud[m.id+'Change']))
-        return status('端末の値を保持（差異あり）：終値または前日比がクラウドと異なります。上書きしていません。');
-      return status(lastDiagnostic.added.has(date)?'新規保存：この端末に登録しました。':'一致：3指数の終値・前日比がクラウドと一致しています。');
-    }catch{return status('端末の記録を確認できません。上書きはしていません。');}
+        return saved+'端末の値を保持（差異あり）。';
+      return saved+(lastDiagnostic.added.has(date)?'新規保存：この端末に登録しました。':'一致：この端末に反映されています。');
+    }catch{return '端末の記録を確認できません。上書きはしていません。';}
   }
   diagnostic.addEventListener('toggle',()=>{if(diagnostic.open){diagnosticDate.value ||= recentFinishedSession();renderSyncDiagnostic();}});
   diagnosticDate.addEventListener('input',renderSyncDiagnostic);
@@ -526,17 +565,17 @@
     syncRunning=true;lastSyncAttempt=Date.now();const generation=syncGeneration;
     syncStatus.textContent='検証済みの終値を確認中…';syncNow.disabled=true;
     lastDiagnostic=null;renderSyncDiagnostic();
-    let readSucceeded=false;
+    let cloudSnapshot;
     const stamp=()=>{const {date,time}=currentJst();return date+' '+time;};
     try{
       const rows=await fetchSyncRows(code);
       if(generation!==syncGeneration||code!==readSyncCode())return;
-      readSucceeded=true;
+      cloudSnapshot={at:stamp(),rows:new Map(rows.map(row=>[row.date,row])),added:new Set(),reasons:new Map()};
       const added=mergeSyncRows(rows);
-      lastDiagnostic={at:stamp(),rows:new Map(rows.map(row=>[row.date,row])),added};
+      cloudSnapshot.added=added;lastDiagnostic=cloudSnapshot;
       syncStatus.textContent=added.size?added.size+'営業日分を自動登録しました。':'同期完了：新しい未登録データはありません。';
     }catch(err){if(generation===syncGeneration){
-      lastDiagnostic={at:stamp(),error:readSucceeded?'端末への保存を確認できません。':'取得エラー：クラウドの終値を確認できませんでした。'};
+      lastDiagnostic=cloudSnapshot?{...cloudSnapshot,deviceError:true}:{at:stamp(),error:'原因未確認：クラウドの終値を読み取れませんでした。'};
       syncStatus.textContent='同期できませんでした。既存の記録は保持しています。'+err.message;
     }}
     finally{syncRunning=false;syncNow.disabled=false;renderSyncDiagnostic();refreshDailyStatus();if(syncPending){syncPending=false;if(readSyncCode())void syncMarket(true);}}
@@ -572,7 +611,7 @@
   el('marketDailyValues').before(dailySyncButton,dailySyncStatus);
   function refreshDailyStatus(){
     dailySyncButton.textContent=syncCodeValid(readSyncCode())?'今すぐ株価を同期':'自動同期を設定';
-    dailySyncStatus.textContent=syncStatus.textContent;
+    dailySyncStatus.textContent=chosenDate?dateDiagnosis(chosenDate):syncStatus.textContent;
   }
   refreshDailyStatus();
   dailySyncButton.addEventListener('click',async()=>{
