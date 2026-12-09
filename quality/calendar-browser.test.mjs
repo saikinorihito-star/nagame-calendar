@@ -1,0 +1,104 @@
+import test,{before,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
+import {launch,makePage,serve} from './browser.mjs';
+
+let site,browser;
+before(async()=>{site=await serve(fileURLToPath(new URL('../',import.meta.url)));browser=await launch()});
+after(async()=>{await browser?.close();await site?.close()});
+async function visit(t){
+ const {context,page}=await makePage(browser,site.url);
+ t.after(()=>context.close());
+ await page.goto(site.url,{waitUntil:'domcontentloaded'});
+ return page;
+}
+const day=page=>page.locator('button[data-date="2026-12-05"]');
+const raceLabels=page=>day(page).locator('.race-pill').allTextContents();
+
+test('planned entry comes before turf races; both grade switches are independent and persist',async t=>{
+ const page=await visit(t);
+ assert.deepEqual((await raceLabels(page)).map(x=>x.slice(0,2)),['GⅡ','GⅢ']);
+ await day(page).click();await page.locator('#eventTitle').fill('予定が先');await page.locator('#saveEventBtn').click();
+ if(await page.locator('#dayOverlay').isVisible())await page.locator('#dayOverlay .close-btn').click();
+ assert.equal(await day(page).locator('.event-pill,.race-pill').first().innerText(),'予定が先');
+ await page.locator('#settingsBtn').click();
+ await page.locator('#showG2').uncheck();
+ assert.deepEqual((await raceLabels(page)).map(x=>x.slice(0,2)),['GⅢ']);
+ await page.locator('#showG2').check();
+ await page.locator('#showG3').uncheck();
+ assert.deepEqual((await raceLabels(page)).map(x=>x.slice(0,2)),['GⅡ']);
+ await page.reload({waitUntil:'domcontentloaded'});
+ assert.deepEqual((await raceLabels(page)).map(x=>x.slice(0,2)),['GⅡ']);
+ assert.equal(await day(page).locator('.event-pill,.race-pill').first().innerText(),'予定が先');
+});
+
+test('record composition events do not duplicate saved text in a mobile-size browser',async t=>{
+ const page=await visit(t);
+ await page.locator('#showRecordsBtn').click();await day(page).click();
+ await page.locator('#recordTitle').fill('入力の検証');
+ const field=page.locator('#recordBody');await field.focus();
+ await field.evaluate(el=>{
+  el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+  el.value='い';
+  el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertCompositionText',data:'い',isComposing:true}));
+  el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:'い'}));
+ });
+ assert.equal(await field.inputValue(),'い');
+ await page.locator('#saveRecordBtn').click();
+ if(await page.locator('#recordOverlay').isVisible())await page.locator('#recordOverlay .close-btn').click();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#showRecordsBtn').click();await day(page).click();
+ await page.locator('#existingRecords .record-item').filter({hasText:'入力の検証'}).click();
+ assert.equal(await page.locator('#recordReadBody').innerText(),'い');
+});
+
+test('mobile clipboard fallback imports CSV once, rejects duplicate and cancelled overwrite',async t=>{
+ const page=await visit(t);
+ const dialogs=[];
+ page.on('dialog',async d=>{dialogs.push(d.message());await (d.type()==='confirm'?d.dismiss():d.accept())});
+ const csv='date,nikkei,nikkeiChange,topix,topixChange,growth250,growth250Change\n2026-12-04,15000.25,30,1500.12,-10,500.01,3';
+ const paste=async content=>{
+  await page.locator('#showRecordsBtn').click();await page.locator('#marketPasteBtn').click();
+  await page.locator('#marketPasteText').fill(content);
+ };
+ await paste(csv);
+ const rows=page.locator('#marketHistoryList .market-history-entry');
+ assert.equal(await rows.count(),1);
+ assert.match(await rows.first().innerText(),/15,000\.25/);
+ assert.ok(dialogs.some(s=>s.includes('保存しました')));
+ await page.locator('#marketHistoryCloseBtn').click();
+ await paste(csv);
+ assert.ok(dialogs.some(s=>s.includes('すべて登録済み')));
+ assert.equal(await rows.count(),1);
+ await page.locator('#marketPasteText').fill(csv.replace('15000.25','16000.25'));
+ assert.ok(dialogs.some(s=>s.includes('上書きします')));
+ assert.match(await rows.first().innerText(),/15,000\.25/);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#showRecordsBtn').click();await page.locator('#marketHistoryBtn').click();
+ assert.equal(await rows.count(),1);assert.match(await rows.first().innerText(),/15,000\.25/);
+});
+
+test('mocked cloud sync distinguishes empty, successful and failed reads without overwriting records',async t=>{
+ const page=await visit(t);
+ let response={status:200,rows:[]};
+ const row=(date,nikkei)=>({date,nikkei,nikkeiChange:8,topix:1200,topixChange:1,growth250:500,growth250Change:-1});
+ await page.route('**/rest/v1/rpc/nagame_read_market_closes?*',r=>r.fulfill({status:response.status,json:response.rows}));
+ await page.locator('#showRecordsBtn').click();await page.locator('#marketHistoryBtn').click();
+ await page.getByRole('button',{name:'自動同期の設定'}).click();
+ const status=page.locator('#marketHistoryOverlay .market-clipboard-help [role="status"]').first();
+ const sync=page.getByRole('button',{name:'今すぐ株価を同期'});
+ const history=page.locator('#marketHistoryList .market-history-entry');
+ await page.getByRole('textbox',{name:'本人専用の同期コード'}).fill('x'.repeat(43)); // synthetic fixture only
+ await status.filter({hasText:'新しい未登録データはありません'}).waitFor();
+ assert.equal(await history.count(),0);
+ response={status:200,rows:[row('2026-12-03',14000)]};
+ await sync.click();await status.filter({hasText:'1営業日分を自動登録'}).waitFor();
+ assert.equal(await history.count(),1);
+ response={status:200,rows:[row('2026-12-03',16000),row('2026-12-04',15000)]};
+ await sync.click();await status.filter({hasText:'1営業日分を自動登録'}).waitFor();
+ assert.equal(await history.count(),2);
+ assert.match(await history.last().innerText(),/14,000/);
+ response={status:503,rows:[]};
+ await sync.click();await status.filter({hasText:'既存の記録は保持'}).waitFor();
+ assert.equal(await history.count(),2);
+});
