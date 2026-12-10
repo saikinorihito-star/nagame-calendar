@@ -189,3 +189,107 @@ test('release date sheet uses only the legacy RPC, including after retry',async 
  await sync.click();await exact('クラウド保存済み。一致：この端末に反映されています。');
  assert.ok(reads>=3);assert.deepEqual([...rpcPaths],['/rest/v1/rpc/nagame_read_market_closes']);
 });
+
+const recoveryDate='2026-12-04';
+const recoveryRow={date:recoveryDate,nikkei:101,nikkeiChange:1,topix:102,topixChange:2,growth250:103,growth250Change:-1};
+async function recoverySheet(t,initialMode,{worker=false}={}){
+ const {context,page}=await makePage(browser,site.url,{serviceWorkers:worker?'allow':'block'});
+ t.after(()=>context.close());
+ await page.addInitScript(({initialMode,row})=>{
+  const nativeFetch=window.fetch.bind(window);
+  const mock=window.mockMarket={mode:initialMode,calls:0,row};
+  window.fetch=async(input,options)=>{
+   const url=new URL(input,location.href);
+   if(url.origin===location.origin)return nativeFetch(input,options);
+   if(url.pathname!=='/rest/v1/rpc/nagame_read_market_closes'||options?.method!=='POST')throw Error('Unexpected external request');
+   mock.calls++;
+   const mode=mock.mode;
+   if(mode==='offline')throw TypeError('fixture offline');
+   if(mode==='hold'){
+    await new Promise((resolve,reject)=>{
+     mock.release=resolve;
+     options.signal.addEventListener('abort',()=>reject(new DOMException('fixture timeout','AbortError')),{once:true});
+    });
+   }
+   const rows=mode==='empty'?[]:mode==='partial'?[{...row,topix:null}]:[row];
+   return new Response(JSON.stringify(rows));
+  };
+ },{initialMode,row:recoveryRow});
+ await page.goto(site.url);
+ if(worker){
+  await page.evaluate(()=>navigator.serviceWorker.ready);
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ }
+ await page.locator('#showRecordsBtn').click();
+ await page.locator('button[data-date="'+recoveryDate+'"]').click();
+ const sheet=page.locator('#recordOverlay');
+ await sheet.getByRole('button',{name:'自動同期を設定'}).click();
+ await sheet.getByRole('textbox',{name:'本人専用の同期コード'}).fill('x'.repeat(43));
+ return {page,sheet,sync:sheet.getByRole('button',{name:'今すぐ株価を同期'})};
+}
+
+test('online after a failed read recovers immediately in the service-worker controlled sheet',async t=>{
+ const {page,sheet}=await recoverySheet(t,'offline',{worker:true});
+ await sheet.getByText(/クラウドの終値を読み取れません/).waitFor();
+ await page.evaluate(()=>{mockMarket.mode='ok';window.dispatchEvent(new Event('online'))});
+ await sheet.getByText(/クラウド保存済み。新規保存/).waitFor({timeout:2500});
+ assert.equal(await page.evaluate(()=>mockMarket.calls),2);
+});
+
+test('concurrent daily sync and resume share one read',async t=>{
+ const {page,sheet}=await recoverySheet(t,'hold');
+ await page.waitForFunction(()=>!!mockMarket.release);
+ await page.evaluate(()=>{
+  const button=[...document.querySelectorAll('#recordOverlay button')].find(el=>el.textContent==='今すぐ株価を同期');
+  button.click();button.click();window.dispatchEvent(new Event('pageshow'));
+  mockMarket.mode='ok';mockMarket.release();
+ });
+ await sheet.getByText(/クラウド保存済み/).waitFor();
+ assert.equal(await page.evaluate(()=>mockMarket.calls),1);
+});
+
+test('timed-out read unlocks manual retry; invalid and empty reads preserve saved closes',async t=>{
+ const {page,sheet,sync}=await recoverySheet(t,'hold');
+ await sheet.getByText(/クラウドの終値を読み取れません/).waitFor({timeout:17000});
+ await page.evaluate(()=>{mockMarket.mode='ok'});
+ await sync.click();await sheet.getByText(/クラウド保存済み。新規保存/).waitFor();
+ const snapshot=()=>page.evaluate(()=>window.MarketArchive.getAll());
+ const saved=await snapshot();
+ for(const [mode,text] of [['partial',/クラウドの終値を読み取れません/],['empty',/端末の記録は保持/]]){
+  await page.evaluate(mode=>{mockMarket.mode=mode},mode);await sync.click();
+  await sheet.getByText(text).waitFor();assert.deepEqual(await snapshot(),saved);
+ }
+});
+
+test('resume retries a failed device write without claiming that the cloud write failed',async t=>{
+ const {page,sheet}=await recoverySheet(t,'hold');
+ await page.waitForFunction(()=>!!mockMarket.release);
+ await page.evaluate(()=>{
+  const set=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(key,value){
+   if(key==='nagame-market-closes-v1'){Storage.prototype.setItem=set;throw new DOMException('fixture quota','QuotaExceededError')}
+   return set.call(this,key,value);
+  };
+  mockMarket.mode='ok';mockMarket.release();
+ });
+ await sheet.getByText('クラウド保存済み。端末への保存を確認できません。',{exact:true}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>window.MarketArchive.getAll()),[]);
+ await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await sheet.getByText(/クラウド保存済み。新規保存/).waitFor({timeout:2500});
+ assert.equal(await page.evaluate(()=>mockMarket.calls),2);
+});
+
+test('changing the sync setting in another tab discards its predecessor’s delayed response',async t=>{
+ const {page,sheet}=await recoverySheet(t,'hold');
+ await page.waitForFunction(()=>!!mockMarket.release);
+ const other=await page.context().newPage();
+ await other.goto(site.url+'manifest.webmanifest');
+ await page.evaluate(()=>{
+  mockMarket.mode='empty';
+  window.addEventListener('storage',()=>mockMarket.release(),{once:true});
+ });
+ await other.evaluate(()=>localStorage.setItem('nagame-market-sync-code-v1','y'.repeat(43)));
+ await sheet.getByText(/原因未確認（クラウドに対象日の終値なし）/).waitFor({timeout:3500});
+ assert.equal(await page.evaluate(()=>mockMarket.calls),2);
+ assert.deepEqual(await page.evaluate(()=>window.MarketArchive.getAll()),[]);
+});

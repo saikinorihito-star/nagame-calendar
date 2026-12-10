@@ -21,11 +21,11 @@ export async function serve(directory){
  return {url:'http://127.0.0.1:'+server.address().port+'/',close:()=>new Promise(resolve=>server.close(resolve))};
 }
 export const launch=()=>chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
-export async function makePage(browser,url,{phone=true,fixedDate=true}={}){
+export async function makePage(browser,url,{phone=true,fixedDate=true,serviceWorkers='block'}={}){
  const context=await browser.newContext({
   viewport:phone?{width:390,height:844}:{width:1280,height:800},deviceScaleFactor:phone?3:1,
   ...(phone?{hasTouch:true,isMobile:true,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1'}:{}),
-  timezoneId:'Asia/Tokyo',locale:'ja-JP',serviceWorkers:'block',
+  timezoneId:'Asia/Tokyo',locale:'ja-JP',serviceWorkers,
  });
  await context.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort());
  const page=await context.newPage();
