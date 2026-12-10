@@ -32,3 +32,12 @@ export async function makePage(browser,url,{phone=true,fixedDate=true}={}){
  if(fixedDate)await page.clock.setFixedTime(new Date('2026-12-05T03:00:00Z'));
  return {context,page};
 }
+
+// The second release stage is enabled only in the isolated HTML fixture.
+export async function enableOutcomeFixture(page,url){
+ await page.route(url,async route=>{
+  const response=await route.fetch();
+  const html=(await response.text()).replace('<script src="./market.js?', '<script data-market-outcomes="enabled" src="./market.js?');
+  await route.fulfill({response,body:html});
+ });
+}
