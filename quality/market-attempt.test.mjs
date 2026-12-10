@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {randomBytes} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {PGlite} from '@electric-sql/pglite';
-import {recordMarketAttempt} from '../integration/record-market-attempt.mjs';
+import {recordMarketAttempt,matchesSavedClose} from '../integration/record-market-attempt.mjs';
 import {launch,serve,makePage} from './browser.mjs';
 
 test('worker outcome through private database, read RPC and calendar date sheet',async t=>{
@@ -68,7 +68,10 @@ test('worker outcome through private database, read RPC and calendar date sheet'
   await sync.click();
   await sheet.getByRole('status').filter({hasText:message}).waitFor({timeout:5000});
  };
- const attempt=(acquisition,write)=>recordMarketAttempt({begin,finish,acquireAndVerify:async()=>({status:acquisition}),insertVerified:write});
+ const readSaved=async date=>(await db.query('select payload from fixture_close where day=$1',[date])).rows[0]?.payload;
+ const attempt=(acquisition,write,expected=row)=>recordMarketAttempt({
+  sessionDate:day,begin,finish,acquireAndVerify:async()=>({status:acquisition,row:expected}),insertVerified:write,readSaved
+ });
  await attempt('failed',()=>assert.fail('unexpected insert'));
  await check('取得・検証に失敗');
  const stale=await begin();
@@ -92,10 +95,14 @@ test('worker outcome through private database, read RPC and calendar date sheet'
  assert.deepEqual(saved,[...baseline,row]);
  await attempt('verified_all_three',async()=>{await persist();return {status:'confirmed'}});
  assert.equal((await read(code)).result,'saved');
+ const conflict=await attempt('verified_all_three',async()=>{await persist();return {status:'confirmed'}},{...row,topixChange:99});
+ assert.equal(conflict.status,'unknown');
+ assert.equal((await read(code)).result,'unknown');
+ assert.deepEqual(await readSaved(day),row);
  const unavailable=async()=>{throw Error('recorder unavailable')};
  for(const hooks of [{begin:unavailable,finish},{begin,finish:unavailable}]){
   let inserts=0;
-  await recordMarketAttempt({...hooks,acquireAndVerify:async()=>({status:'verified_all_three'}),
+  await recordMarketAttempt({...hooks,sessionDate:day,readSaved,acquireAndVerify:async()=>({status:'verified_all_three',row}),
    insertVerified:async()=>{inserts++;await persist();return {status:'confirmed'}}});
   assert.equal(inserts,1);
  }
@@ -119,4 +126,17 @@ test('worker outcome through private database, read RPC and calendar date sheet'
  await check('クラウド保存済み。端末の値を保持');
  assert.ok((await snapshot()).every((v,i)=>v===initial[i]),'existing entries and settings preserved after rollback');
  await context.close();
+});
+
+
+test('save confirmation requires the session date and every verified numeric field',()=>{
+ const date='2025-01-06';
+ const row={date,nikkei:101,nikkeiChange:0,topix:102,topixChange:1,growth250:103,growth250Change:-1};
+ assert.equal(matchesSavedClose(date,row,row),true);
+ assert.equal(matchesSavedClose(date,row,null),false);
+ assert.equal(matchesSavedClose(date,row,{...row,date:'2025-01-07'}),false);
+ for(const field of Object.keys(row).filter(key=>key!=='date')){
+  assert.equal(matchesSavedClose(date,row,{...row,[field]:row[field]+1}),false);
+  assert.equal(matchesSavedClose(date,{...row,[field]:null},{...row,[field]:null}),false);
+ }
 });
