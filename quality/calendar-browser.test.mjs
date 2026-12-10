@@ -125,13 +125,13 @@ test('per-date diagnostic distinguishes cloud absence, same-date difference, exc
  await expectStatus('2026-12-02','一致');
  await expectStatus('2026-12-01','新規保存');
  await expectStatus('2026-12-04','端末で除外');
- await expectStatus('2026-11-30','対象日がクラウドにない：端末の記録は保持');
- await expectStatus('2026-11-27','対象日がクラウドにない：この端末にも記録がありません');
+ await expectStatus('2026-11-30','原因未確認（クラウドに対象日の終値なし）。 端末の記録は保持');
+ await expectStatus('2026-11-27','原因未確認（クラウドに対象日の終値なし）。 この端末にも記録がありません');
  const stored=await page.evaluate(()=>window.MarketArchive.getAll());
  assert.equal(stored.find(x=>x.date==='2026-12-03').nikkeiChange,8);
  assert.equal(stored.some(x=>x.date==='2026-12-04'),false);
  response={status:503,rows:[]};await page.getByRole('button',{name:'今すぐ株価を同期'}).click();
- await expectStatus('2026-12-03','取得エラー');
+ await expectStatus('2026-12-03','クラウドの終値を読み取れません');
  assert.deepEqual(await page.evaluate(()=>window.MarketArchive.getAll()),stored);
 });
 
@@ -164,4 +164,28 @@ test('unconfigured date opens setup in place, then pulls closes and preserves th
  await page.locator('#marketHistoryBtn').click();
  await page.getByRole('button',{name:'自動同期の設定'}).click();
  await page.locator('#marketHistoryOverlay').getByRole('textbox',{name:'本人専用の同期コード'}).waitFor();
+});
+
+test('release date sheet uses only the legacy RPC, including after retry',async t=>{
+ const page=await visit(t),date='2026-12-04';
+ await page.clock.setFixedTime(new Date('2026-12-04T06:29:00Z'));
+ let rows=[],reads=0;
+ const rpcPaths=new Set();
+ page.on('request',r=>{const path=new URL(r.url()).pathname;if(path.includes('/rpc/'))rpcPaths.add(path)});
+ await page.route('**/rpc/nagame_read_market_closes?*',r=>{reads++;return r.fulfill({json:rows})});
+ await page.locator('#showRecordsBtn').click();
+ await page.locator('button[data-date="'+date+'"]').click();
+ const sheet=page.locator('#recordOverlay');
+ await sheet.getByRole('button',{name:'自動同期を設定'}).click();
+ await sheet.getByRole('textbox',{name:'本人専用の同期コード'}).fill('x'.repeat(43));
+ const exact=text=>sheet.getByText(text,{exact:true}).waitFor();
+ await exact('終値確定前：この日はまだ確認できません。');
+ await page.clock.setFixedTime(new Date('2026-12-04T06:30:00Z'));
+ await sheet.getByRole('button',{name:'今すぐ株価を同期'}).click();
+ await exact('原因未確認（クラウドに対象日の終値なし）。 この端末にも記録がありません。');
+ rows=[{date,nikkei:100,nikkeiChange:1,topix:200,topixChange:2,growth250:300,growth250Change:3}];
+ const sync=sheet.getByRole('button',{name:'今すぐ株価を同期'});
+ await sync.click();await exact('クラウド保存済み。新規保存：この端末に登録しました。');
+ await sync.click();await exact('クラウド保存済み。一致：この端末に反映されています。');
+ assert.ok(reads>=3);assert.deepEqual([...rpcPaths],['/rest/v1/rpc/nagame_read_market_closes']);
 });
