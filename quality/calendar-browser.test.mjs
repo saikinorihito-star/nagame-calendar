@@ -1,14 +1,15 @@
 import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
-import {launch,makePage,serve} from './browser.mjs';
+import {launch,makePage,serve,enableOutcomeFixture} from './browser.mjs';
 
 let site,browser;
 before(async()=>{site=await serve(fileURLToPath(new URL('../',import.meta.url)));browser=await launch()});
 after(async()=>{await browser?.close();await site?.close()});
-async function visit(t){
+async function visit(t,outcomeFixture=false){
  const {context,page}=await makePage(browser,site.url);
  t.after(()=>context.close());
+ if(outcomeFixture)await enableOutcomeFixture(page,site.url);
  await page.goto(site.url,{waitUntil:'domcontentloaded'});
  return page;
 }
@@ -104,7 +105,7 @@ test('mocked cloud sync distinguishes empty, successful and failed reads without
 });
 
 test('per-date diagnostic distinguishes cloud absence, same-date difference, exclusion and errors',async t=>{
- const page=await visit(t);
+ const page=await visit(t,true);
  const row=(date,nikkei=14000,nikkeiChange=8)=>({date,nikkei,nikkeiChange,topix:1200,topixChange:1,growth250:500,growth250Change:-1});
  let response={status:200,rows:[row('2026-12-01'),row('2026-12-02'),row('2026-12-03',14000,9),row('2026-12-04')]};
  await page.route('**/rest/v1/rpc/nagame_read_market_closes?*',r=>r.fulfill({status:response.status,json:response.rows}));
@@ -176,7 +177,7 @@ test('unconfigured date opens setup in place, then pulls closes and preserves th
 });
 
 test('date sheet diagnoses a missing close across the JST close boundary',async t=>{
- const page=await visit(t);
+ const page=await visit(t,true);
  await page.clock.setFixedTime(new Date('2026-12-04T06:29:00Z'));
  await page.route('**/rpc/nagame_read_market_closes?*',r=>r.fulfill({json:[]}));
  let reason=null;
@@ -193,4 +194,23 @@ test('date sheet diagnoses a missing close across the JST close boundary',async 
  await sync.click();await status('原因未確認');
  reason={date:'2026-12-04',finished_at:'2026-12-04T15:30:00+09:00',stage:'cloud_insert',result:'rejected',verified_all_three:true};
  await sync.click();await status('クラウド保存に失敗');
+});
+
+test('release date sheet uses only the legacy RPC, including after retry',async t=>{
+ const page=await visit(t),date='2026-12-04';
+ let rows=[],reads=0,attemptReads=0;
+ await page.route('**/rpc/nagame_read_market_outcome',r=>{attemptReads++;return r.abort()});
+ await page.route('**/rpc/nagame_read_market_closes?*',r=>{reads++;return r.fulfill({json:rows})});
+ await page.locator('#showRecordsBtn').click();
+ await page.locator('button[data-date="'+date+'"]').click();
+ const sheet=page.locator('#recordOverlay');
+ await sheet.getByRole('button',{name:'自動同期を設定'}).click();
+ await sheet.getByRole('textbox',{name:'本人専用の同期コード'}).fill('x'.repeat(43));
+ const exact=text=>sheet.getByText(text,{exact:true}).waitFor();
+ await exact('原因未確認（クラウドに対象日の終値なし）。 この端末にも記録がありません。');
+ rows=[{date,nikkei:100,nikkeiChange:1,topix:200,topixChange:2,growth250:300,growth250Change:3}];
+ const sync=sheet.getByRole('button',{name:'今すぐ株価を同期'});
+ await sync.click();await exact('クラウド保存済み。新規保存：この端末に登録しました。');
+ await sync.click();await exact('クラウド保存済み。一致：この端末に反映されています。');
+ assert.ok(reads>=3);assert.equal(attemptReads,0);
 });

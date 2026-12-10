@@ -450,7 +450,9 @@
     return now.time>='15:30'&&isTradingDate(now.date)?now.date:previousOpenDay(now.date);
   }
   // Read only the selected session's latest terminal outcome from the existing task.
+  const outcomeReadsEnabled=document.currentScript?.dataset.marketOutcomes==='enabled';
   function missingCloseReason(date,snapshot){
+    if(!outcomeReadsEnabled)return '原因未確認（クラウドに対象日の終値なし）。';
     if(!snapshot.reasons.has(date)){
       snapshot.reasons.set(date,'原因未確認。');
       void readReason(date,snapshot,readSyncCode());

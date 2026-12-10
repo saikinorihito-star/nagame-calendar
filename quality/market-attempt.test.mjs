@@ -5,7 +5,7 @@ import {randomBytes} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {PGlite} from '@electric-sql/pglite';
 import {recordMarketAttempt,matchesSavedClose} from '../integration/record-market-attempt.mjs';
-import {launch,serve,makePage} from './browser.mjs';
+import {launch,serve,makePage,enableOutcomeFixture} from './browser.mjs';
 
 test('worker outcome through private database, read RPC and calendar date sheet',async t=>{
  const db=new PGlite();
@@ -57,6 +57,7 @@ test('worker outcome through private database, read RPC and calendar date sheet'
   localStorage.setItem('nagame-market-closes-v1',JSON.stringify({version:1,entries:[older,{...row,nikkei:110}]}));
   localStorage.setItem('nagame-market-sync-code-v1',code);
  },{day,row,code,older});
+ await enableOutcomeFixture(page,site.url);
  await page.goto(site.url);
  const snapshot=()=>page.evaluate(()=>['nagame-calendar-v1','nagame-calendar-records-v1','nagame-market-closes-v1','nagame-market-sync-code-v1'].map(k=>localStorage.getItem(k)));
  const initial=await snapshot();
