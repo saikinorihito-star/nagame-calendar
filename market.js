@@ -500,7 +500,7 @@
     if(syncConfig.parentNode===syncPanel&&!syncConfig.classList.contains('hidden'))syncConfig.classList.add('hidden');
     else showSyncSetup();
   });
-  let syncRunning=false,lastSyncAttempt=0,syncGeneration=0,syncPending=false;
+  let syncRunning=false,lastSyncAttempt=0,syncGeneration=0;
   async function fetchSyncRows(code){
     const all=[];let after='1900-01-01';
     for(let page=0;page<21;page++){
@@ -528,12 +528,12 @@
   async function syncMarket(force=false){
     const code=readSyncCode();
     if(!syncCodeValid(code)){syncStatus.textContent='未設定：本人専用の同期コードを登録してください。';return;}
-    if(syncRunning){if(force)syncPending=true;return;}
+    if(syncRunning)return;
     if(!force&&Date.now()-lastSyncAttempt<300000)return;
     if(loadError){syncStatus.textContent=loadError;return;}
     syncRunning=true;lastSyncAttempt=Date.now();const generation=syncGeneration;
     syncStatus.textContent='検証済みの終値を確認中…';syncNow.disabled=true;
-    lastDiagnostic=null;renderSyncDiagnostic();
+    lastDiagnostic=null;renderSyncDiagnostic();refreshDailyStatus();
     let cloudSnapshot;
     const stamp=()=>{const {date,time}=currentJst();return date+' '+time;};
     try{
@@ -543,11 +543,11 @@
       const added=mergeSyncRows(rows);
       cloudSnapshot.added=added;lastDiagnostic=cloudSnapshot;
       syncStatus.textContent=added.size?added.size+'営業日分を自動登録しました。':'同期完了：新しい未登録データはありません。';
-    }catch(err){if(generation===syncGeneration){
+    }catch(err){if(generation===syncGeneration&&code===readSyncCode()){
       lastDiagnostic=cloudSnapshot?{...cloudSnapshot,deviceError:true}:{at:stamp(),error:'原因未確認：クラウドの終値を読み取れませんでした。'};
       syncStatus.textContent='同期できませんでした。既存の記録は保持しています。'+err.message;
     }}
-    finally{syncRunning=false;syncNow.disabled=false;renderSyncDiagnostic();refreshDailyStatus();if(syncPending){syncPending=false;if(readSyncCode())void syncMarket(true);}}
+    finally{syncRunning=false;syncNow.disabled=false;renderSyncDiagnostic();refreshDailyStatus();if(generation!==syncGeneration&&readSyncCode())void syncMarket(true);}
   }
   function registerSyncCode(showError=false){
     const code=syncInput.value.replace(/\s/g,'');
@@ -566,12 +566,22 @@
   syncInput.addEventListener('input',()=>{syncFeedback.textContent='';registerSyncCode(false);});
   syncInput.addEventListener('change',()=>{if(syncInput.value)registerSyncCode(false);});
   syncForget.addEventListener('click',()=>{
-    try{localStorage.removeItem(SYNC_CODE_KEY);syncGeneration++;syncPending=false;lastDiagnostic=null;renderSyncDiagnostic();syncInput.value='';syncFeedback.textContent='';syncStatus.textContent='自動同期を解除しました。登録済みの終値は残ります。';refreshDailyStatus();}
+    try{localStorage.removeItem(SYNC_CODE_KEY);syncGeneration++;lastDiagnostic=null;renderSyncDiagnostic();syncInput.value='';syncFeedback.textContent='';syncStatus.textContent='自動同期を解除しました。登録済みの終値は残ります。';refreshDailyStatus();}
     catch(err){syncStatus.textContent='設定を解除できませんでした。';}
   });
   syncNow.addEventListener('click',()=>{if(!syncCodeValid(readSyncCode()))showSyncSetup();else void syncMarket(true);});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncMarket();});
-  window.addEventListener('online',()=>syncMarket());
+  function resumeSync(){
+    return syncMarket(Boolean(lastDiagnostic?.error||lastDiagnostic?.deviceError));
+  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void resumeSync();});
+  window.addEventListener('online',resumeSync);
+  window.addEventListener('storage',event=>{
+    if(event.storageArea!==localStorage||(event.key!==SYNC_CODE_KEY&&event.key!==null))return;
+    syncGeneration++;lastDiagnostic=null;
+    syncStatus.textContent=readSyncCode()?'同期設定が変更されました。':'未設定：本人専用の同期コードを登録してください。';
+    renderSyncDiagnostic();refreshDailyStatus();
+    if(readSyncCode())void syncMarket(true);
+  });
   setInterval(()=>{if(!document.hidden&&readSyncCode())syncMarket();},300000);
   if(readSyncCode())setTimeout(()=>syncMarket(),0);
 
@@ -595,6 +605,6 @@
     }
   };
   window.addEventListener('pageshow',()=>{void syncMarket(true).finally(refreshDailyStatus);});
-  window.addEventListener('focus',()=>{void syncMarket().finally(refreshDailyStatus);});
+  window.addEventListener('focus',()=>{void resumeSync().finally(refreshDailyStatus);});
   window.MarketArchive={showForDate:openMarketDate,getAll:snapshot,replaceAll,validateAll};
 })();
