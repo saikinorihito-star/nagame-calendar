@@ -1,7 +1,5 @@
 'use strict';
 (() => {
-  const STORAGE_KEY = 'nagame-calendar-v1'; // Keep unchanged across app updates to preserve data.
-  const RECORDS_KEY = 'nagame-calendar-records-v1'; // 別キーへ保存し、既存の予定は移行・上書きしない。
   const COLORS = [
     {id:'blue',name:'青',hex:'#3474d5'},
     {id:'mint',name:'緑',hex:'#008e74'},
@@ -13,14 +11,6 @@
     {id:'gold',name:'黄',hex:'#967000'},
     {id:'cyan',name:'水色',hex:'#187e9b'}
   ];
-  const DEFAULT_TEMPLATES = [
-    {id:'default-off',title:'休み',color:'mint'},
-    {id:'default-work',title:'仕事',color:'blue'},
-    {id:'default-shopping',title:'買い物',color:'orange'},
-    {id:'default-appointment',title:'通院',color:'pink'},
-    {id:'default-trip',title:'旅行',color:'purple'}
-  ];
-
   // 月表示のみ短縮。公式データと日付詳細は正式名称のまま。
   const RACE_SHORT_NAMES = Object.freeze({
     "フェブラリーステークス": "フェブラリー",
@@ -132,34 +122,8 @@
   const japaneseDate = k => { const d=dateFromKey(k); return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`; };
   const safeTrim = value => typeof value==='string' ? value.trim() : '';
 
-  function loadState() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return {events:[],templates:DEFAULT_TEMPLATES.map(x=>({...x}))};
-      const v = JSON.parse(raw);
-      if (!v || !Array.isArray(v.events) || !Array.isArray(v.templates)) throw new Error('Invalid data');
-      return {
-        events:v.events.filter(e=>e && typeof e.id==='string' && isRealDate(e.date) && safeTrim(e.title)).map(e=>({id:e.id,date:e.date,title:safeTrim(e.title).slice(0,80),color:normalizeColor(e.color),time:/^([01]\d|2[0-3]):[0-5]\d$/.test(e.time||'') ? e.time : ''})),
-        templates:v.templates.filter(t=>t && typeof t.id==='string' && safeTrim(t.title)).map(t=>({id:t.id,title:safeTrim(t.title).slice(0,40),color:normalizeColor(t.color)}))
-      };
-    } catch (err) { console.error('データの読込失敗',err); return {events:[],templates:DEFAULT_TEMPLATES.map(x=>({...x}))}; }
-  }
-  function loadRecords() {
-    try {
-      const raw=localStorage.getItem(RECORDS_KEY);
-      if(!raw)return [];
-      const data=JSON.parse(raw);
-      if(!data||data.version!==1||!Array.isArray(data.records))throw Error('記録データの形式が異なります');
-      return data.records.filter(x=>x&&typeof x.id==='string'&&isRealDate(x.date)&&
-        safeTrim(x.title)&&typeof x.body==='string').map(x=>({
-          id:x.id,date:x.date,title:safeTrim(x.title).slice(0,80),body:x.body.slice(0,10000),
-          color:normalizeColor(x.color),createdAt:typeof x.createdAt==='string'?x.createdAt:'',
-          updatedAt:typeof x.updatedAt==='string'?x.updatedAt:''
-        }));
-    }catch(err){console.error('記録の読み込みに失敗',err);return [];}
-  }
-  let state=loadState();
-  let records=loadRecords();
+  let state=window.AtomicCalendar.data('calendar');
+  let records=window.AtomicCalendar.data('diary').records;
   let screenMode='plans',recordView='calendar',editingRecordId=null,recordColor='blue';
   let lastRecordMonth=monthKey(TODAY());
   const openTitleGroups=new Set();
@@ -172,13 +136,13 @@
       rangeEnd=monthDate(TODAY(),INITIAL_MONTHS_AFTER);
   let undoIds=[],toastTimer=0,scrollFrame=0;
 
-  function store() {
-    try {localStorage.setItem(STORAGE_KEY,JSON.stringify(state));return true;}
-    catch(err) {console.error('保存に失敗',err);notify('保存できません。端末の空き容量を確認してください');return false;}
+  async function store() {
+    try{await window.AtomicCalendar.write({calendar:state});return true;}
+    catch(err){notify('保存できません：'+err.message);return false;}
   }
-  function saveRecords(){
-    try{localStorage.setItem(RECORDS_KEY,JSON.stringify({version:1,records}));return true;}
-    catch(err){console.error('記録を保存できません',err);notify('記録を保存できません。端末の空き容量を確認してください');return false;}
+  async function saveRecords(){
+    try{await window.AtomicCalendar.write({diary:{version:1,records}});return true;}
+    catch(err){notify('記録を保存できません：'+err.message);return false;}
   }
   function notify(message,ids=[]) {
     clearTimeout(toastTimer);undoIds=ids;
@@ -187,12 +151,12 @@
     refs.toast.classList.remove('hidden');
     toastTimer=setTimeout(()=>{refs.toast.classList.add('hidden');undoIds=[];},5500);
   }
-  el('undoBtn').addEventListener('click',()=>{
+  el('undoBtn').addEventListener('click',window.AtomicCalendar.guard(async ()=>{
     if (!undoIds.length)return;
-    const removed=new Set(undoIds);state.events=state.events.filter(e=>!removed.has(e.id));
-    store();refreshMonthSet([...new Set([...document.querySelectorAll('.month-card')].map(x=>x.dataset.month))]);
+    const before=state.events, removed=new Set(undoIds);state.events=state.events.filter(e=>!removed.has(e.id));
+    if(!await store()){state.events=before;return;}refreshMonthSet([...new Set([...document.querySelectorAll('.month-card')].map(x=>x.dataset.month))]);
     refs.toast.classList.add('hidden');undoIds=[];
-  });
+  }));
   const eventSort = (a,b) => (a.time||'').localeCompare(b.time||'') || a.title.localeCompare(b.title,'ja');
   const recordSort=(a,b)=>(a.createdAt||'').localeCompare(b.createdAt||'')||a.title.localeCompare(b.title,'ja');
   const recordsAt=date=>records.filter(r=>r.date===date).sort(recordSort);
@@ -422,22 +386,22 @@
     if(!state.templates.length)refs.quickTemplates.append(make('div','no-presets','「設定」から登録ボタンを追加できます'));
     for(const t of state.templates){
       const btn=make('button','preset-btn',t.title);btn.type='button';btn.style.setProperty('--event-color',colorHex(t.color));
-      btn.addEventListener('click',()=>quickCreate(t));refs.quickTemplates.append(btn);
+      btn.addEventListener('click',window.AtomicCalendar.guard(()=>quickCreate(t)));refs.quickTemplates.append(btn);
     }
   }
   function openDay(key) {
     selectedDate=key;resetEventForm();renderDay();showOverlay(refs.dayOverlay);
     refs.dayOverlay.querySelector('.day-sheet-body').scrollTop=0;
   }
-  function addEvents(specs,msg) {
+  async function addEvents(specs,msg) {
     const added=specs.map(spec=>({id:makeId(),...spec}));
     state.events.push(...added);
-    if(!store()){state.events.splice(-added.length);return false;}
+    if(!await store()){state.events.splice(-added.length);return false;}
     refreshMonthSet([...new Set(added.map(e=>e.date.slice(0,7)))]);
     closeDay();notify(msg,added.map(e=>e.id));return true;
   }
-  function quickCreate(template) {
-    addEvents([{date:selectedDate,title:template.title,color:template.color,time:''}],`「${template.title}」を登録しました`);
+  async function quickCreate(template) {
+    await addEvents([{date:selectedDate,title:template.title,color:template.color,time:''}],`「${template.title}」を登録しました`);
   }
   function editEvent(id) {
     const item=state.events.find(e=>e.id===id);if(!item)return;
@@ -465,27 +429,27 @@
     }
     return result;
   }
-  refs.eventForm.addEventListener('submit',e=>{
+  refs.eventForm.addEventListener('submit',window.AtomicCalendar.guard(async e=>{
     e.preventDefault();const title=refs.eventTitle.value.trim();if(!title)return;
     const time=refs.useTime.checked ? refs.eventTime.value : '';
     if(refs.useTime.checked&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){notify('時刻を確認してください');return;}
     if(editingEventId){
       const item=state.events.find(x=>x.id===editingEventId);if(!item)return;
       const old={...item};item.title=title;item.color=eventColor;item.time=time;
-      if(!store()){Object.assign(item,old);return;}
+      if(!await store()){Object.assign(item,old);return;}
       refreshMonth(item.date.slice(0,7));closeDay();notify('予定を変更しました');
     } else {
       const dates=repeatDates(selectedDate,refs.repeatMode.value);
-      addEvents(dates.map(date=>({date,title,color:eventColor,time})),dates.length>1?`${dates.length}件の予定を登録しました`:'予定を登録しました');
+      await addEvents(dates.map(date=>({date,title,color:eventColor,time})),dates.length>1?`${dates.length}件の予定を登録しました`:'予定を登録しました');
     }
-  });
-  refs.deleteEventBtn.addEventListener('click',()=>{
+  }));
+  refs.deleteEventBtn.addEventListener('click',window.AtomicCalendar.guard(async ()=>{
     const target=state.events.find(e=>e.id===editingEventId);if(!target)return;
     if(!confirm(`「${target.title}」を削除しますか？`))return;
     const old=state.events;state.events=old.filter(e=>e.id!==target.id);
-    if(!store()){state.events=old;return;}
+    if(!await store()){state.events=old;return;}
     refreshMonth(target.date.slice(0,7));closeDay();notify('予定を削除しました');
-  });
+  }));
 
 
   // 日記の本文はtextContentで描画し、HTMLとして実行されない。
@@ -678,7 +642,7 @@
       container.append(box);
     }
   }
-  refs.recordForm.addEventListener('submit',event=>{
+  refs.recordForm.addEventListener('submit',window.AtomicCalendar.guard(async event=>{
     event.preventDefault();
     const title=safeTrim(refs.recordTitle.value).slice(0,80);
     if(!title){notify('記録のタイトルを入力してください');return;}
@@ -692,22 +656,22 @@
     }else{
       records.push({id:makeId(),date:selectedDate,title,body,color:recordColor,createdAt:now,updatedAt:now});
     }
-    if(!saveRecords()){records=oldRecords;return;}
+    if(!await saveRecords()){records=oldRecords;return;}
     refreshRecordDisplay(selectedDate);
     closeRecordDay();
     notify(editing?'記録を更新しました':'記録を保存しました');
-  });
-  refs.deleteRecordBtn.addEventListener('click',()=>{
+  }));
+  refs.deleteRecordBtn.addEventListener('click',window.AtomicCalendar.guard(async ()=>{
     const item=records.find(r=>r.id===editingRecordId);
     if(!item)return;
     if(!confirm(`「${item.title}」の記録を削除しますか？`))return;
     const before=records;
     records=records.filter(r=>r.id!==item.id);
-    if(!saveRecords()){records=before;return;}
+    if(!await saveRecords()){records=before;return;}
     refreshRecordDisplay(item.date);
     closeRecordDay();
     notify('記録を削除しました');
-  });
+  }));
   refs.cancelRecordEditBtn.addEventListener('click',resetRecordForm);
   function resetTemplateForm() {
     editingTemplateId=null;refs.templateForm.reset();refs.templateTitle.value='';
@@ -720,45 +684,45 @@
       const dot=make('span','template-item-color');dot.style.setProperty('--event-color',colorHex(t.color));
       line.append(dot,make('span','template-item-title',t.title));
       const up=make('button','mini-btn','↑');up.type='button';up.title='上へ';up.disabled=index===0;
-      up.addEventListener('click',()=>moveTemplate(index,-1));
+      up.addEventListener('click',window.AtomicCalendar.guard(()=>moveTemplate(index,-1)));
       const down=make('button','mini-btn','↓');down.type='button';down.title='下へ';down.disabled=index===state.templates.length-1;
-      down.addEventListener('click',()=>moveTemplate(index,1));
+      down.addEventListener('click',window.AtomicCalendar.guard(()=>moveTemplate(index,1)));
       const edit=make('button','mini-btn','編集');edit.type='button';edit.title='編集';
       edit.addEventListener('click',()=>{
         editingTemplateId=t.id;refs.templateTitle.value=t.title;chooseTemplateColor(t.color);
         refs.saveTemplateBtn.textContent='変更を保存';refs.cancelTemplateBtn.classList.remove('hidden');refs.templateTitle.focus();
       });
       const del=make('button','mini-btn danger','×');del.type='button';del.title='削除';
-      del.addEventListener('click',()=>{
+      del.addEventListener('click',window.AtomicCalendar.guard(async ()=>{
         if(!confirm(`登録ボタン「${t.title}」を削除しますか？\n※過去に入力した予定は消えません。`))return;
         const before=state.templates;state.templates=before.filter(a=>a.id!==t.id);
-        if(!store()){state.templates=before;return;}
+        if(!await store()){state.templates=before;return;}
         if(editingTemplateId===t.id)resetTemplateForm();renderTemplates();notify('登録ボタンを削除しました');
-      });
+      }));
       line.append(up,down,edit,del);refs.templateList.append(line);
     });
   }
-  function moveTemplate(index,move){
+  async function moveTemplate(index,move){
     const copy=[...state.templates],other=index+move;
     if(other<0||other>=copy.length)return;
     [copy[index],copy[other]]=[copy[other],copy[index]];
     const old=state.templates;state.templates=copy;
-    if(!store()){state.templates=old;return;}renderTemplates();
+    if(!await store()){state.templates=old;return;}renderTemplates();
   }
-  refs.templateForm.addEventListener('submit',e=>{
+  refs.templateForm.addEventListener('submit',window.AtomicCalendar.guard(async e=>{
     e.preventDefault();const title=refs.templateTitle.value.trim();if(!title)return;
     if(editingTemplateId){
       const item=state.templates.find(t=>t.id===editingTemplateId);if(!item)return;
       const old={...item};item.title=title;item.color=templateColor;
-      if(!store()){Object.assign(item,old);return;}
+      if(!await store()){Object.assign(item,old);return;}
       notify('登録ボタンを変更しました');
     } else {
       const t={id:makeId(),title,color:templateColor};state.templates.push(t);
-      if(!store()){state.templates.pop();return;}
+      if(!await store()){state.templates.pop();return;}
       notify('登録ボタンを追加しました');
     }
     resetTemplateForm();renderTemplates();
-  });
+  }));
   refs.cancelTemplateBtn.addEventListener('click',resetTemplateForm);
   function showSettings(){resetTemplateForm();renderTemplates();refs.showCentral.checked=display.central;refs.showLocal.checked=display.local;refs.showG2.checked=display.g2;refs.showG3.checked=display.g3;renderOfficialStatus();showOverlay(refs.settingsOverlay);}
   el('settingsBtn').addEventListener('click',showSettings);
@@ -823,21 +787,35 @@
 
 
   // Export and import are deliberately manual: no account, network sync or external access.
-  el('exportBtn').addEventListener('click',()=>{
-    if(!window.MarketArchive){
-      notify('終値履歴を読み込めないため、バックアップを中止しました');return;
+  el('exportBtn').addEventListener('click',window.AtomicCalendar.guard(async()=>{
+    let url, link, requested=false;
+    try{
+      const payload=await window.AtomicCalendar.exportLatest();
+      const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'});
+      url=URL.createObjectURL(blob);
+      link=document.createElement('a');
+      link.href=url;link.download=`ながめるカレンダー-バックアップ-${dateKey(TODAY())}.json`;
+      document.body.append(link);
+      link.click();
+      requested=true;
+    }catch(error){
+      notify('バックアップのダウンロードを開始できませんでした。元のデータは変更していません。');
+      return;
+    }finally{
+      link?.remove();
+      if(url){
+        const handle=url;
+        if(requested)setTimeout(()=>URL.revokeObjectURL(handle),60000);
+        else URL.revokeObjectURL(handle);
+      }
     }
-    const payload={app:'nagame-calendar',version:3,exportedAt:new Date().toISOString(),events:state.events,templates:state.templates,records,
-      marketEntries:window.MarketArchive?.getAll()||[]};
-    const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'});
-    const url=URL.createObjectURL(blob);const a=document.createElement('a');
-    a.href=url;a.download=`ながめるカレンダー-バックアップ-${dateKey(TODAY())}.json`;
-    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-    notify('バックアップファイルを保存しました');
-  });
+    // A dispatched download cannot confirm browser acceptance, disk write, or the save destination.
+    notify('ダウンロード先にバックアップのJSONファイルがあるか確認してください。');
+  }));
   el('importBtn').addEventListener('click',()=>el('importFile').click());
-  el('importFile').addEventListener('change',async e=>{
+  el('importFile').addEventListener('change',window.AtomicCalendar.guard(async e=>{
     const file=e.target.files?.[0];if(!file)return;
+    let restoreApplied=false;
     try{
       const v=JSON.parse(await file.text());
       const hasRecords=v.version>=2,hasMarket=v.version>=3;
@@ -858,55 +836,51 @@
         if(!window.MarketArchive)throw Error('終値履歴機能が読み込まれていません');
         window.MarketArchive.validateAll(v.marketEntries);
       }
-      const restoredSummary='予定'+v.events.length+'件'+(hasRecords?'・記録'+v.records.length+'件':'')+
-        (hasMarket?'・終値履歴'+v.marketEntries.length+'日分':'');
-      const preserved=hasMarket?'予定・記録・終値履歴を置き換えます。':
-        hasRecords?'予定・記録を置き換え、終値履歴は保持します。':
-        '予定のみ置き換え、記録と終値履歴は保持します。';
-      if(!confirm(restoredSummary+'を復元しますか？\n'+preserved))return;
-      const old=state,oldRecords=records;
-      const oldMainRaw=localStorage.getItem(STORAGE_KEY);
-      const oldRecordRaw=localStorage.getItem(RECORDS_KEY);
-      const oldMarket=hasMarket?window.MarketArchive.getAll():null;
+      // The editor addresses items by ID; ambiguous backups can remove multiple rows at once.
+      const assertDistinctIds=(items,label)=>{
+        const seen=new Set();
+        for(const item of items){
+          if(!item.id.trim())throw Error(label+'の識別子が空です。ファイルは変更せず、別のバックアップを確認してください');
+          if(seen.has(item.id))throw Error(label+'の識別子が重複しています。ファイルは変更せず、別のバックアップを確認してください');
+          seen.add(item.id);
+        }
+      };
+      assertDistinctIds(v.events,'予定');
+      assertDistinctIds(v.templates,'登録ボタン');
+      if(hasRecords)assertDistinctIds(v.records,'日記');
+      const counts=[
+        ['予定',state.events.length,v.events.length,'件'],
+        ['登録ボタン',state.templates.length,v.templates.length,'件'],
+        ['日記',records.length,hasRecords?v.records.length:null,'件'],
+        ['終値履歴',hasMarket?window.MarketArchive.getAll().length:0,hasMarket?v.marketEntries.length:null,'日分'],
+      ];
+      const changed=counts.filter(([, , count])=>count!==null);
+      const unchanged=counts.filter(([, , count])=>count===null).map(([name])=>name);
+      const restoredSummary=changed.map(([name,,count,unit])=>name+count+unit).join('・');
+      const details=changed.map(([name,old,count,unit])=>name+'：'+old+unit+' → '+count+unit+
+        (old>0&&count===0?'（すべて削除）':''));
+      const restorePrompt=['このファイルの内容で、下の一覧をすべて置き換えますか？',
+        ...details,unchanged.length?unchanged.join('・')+'は保持します。':null,
+        '同期設定・表示設定は変更しません。'].filter(Boolean).join('\n');
       const imported={events:v.events.map(x=>({id:x.id,date:x.date,title:x.title.trim(),color:normalizeColor(x.color),time:x.time||''})),
         templates:v.templates.map(x=>({id:x.id,title:x.title.trim(),color:normalizeColor(x.color)}))};
-      const revertKey=(key,original)=>{
-        try{
-          if(original===null)localStorage.removeItem(key);
-          else localStorage.setItem(key,original);
-        }catch(err){console.error('バックアップ復元の巻き戻しに失敗',key,err);}
-      };
-      // 3つの保存先を処理し、途中失敗時は以前の値へ巻き戻す。
-      if(hasMarket){
-        try{window.MarketArchive.replaceAll(v.marketEntries);}
-        catch(err){notify('終値履歴を復元できません：'+err.message);return;}
-      }
-      if(hasRecords){
-        records=v.records.map(x=>({id:x.id,date:x.date,title:x.title.trim(),body:x.body,
-          color:normalizeColor(x.color),createdAt:typeof x.createdAt==='string'?x.createdAt:'',
-          updatedAt:typeof x.updatedAt==='string'?x.updatedAt:''}));
-        if(!saveRecords()){
-          records=oldRecords;
-          if(hasMarket)try{window.MarketArchive.replaceAll(oldMarket);}
-          catch(err){console.error('終値履歴の巻き戻しに失敗',err);}
-          return;
-        }
-      }
+      const nextRecords=hasRecords?v.records.map(x=>({id:x.id,date:x.date,title:x.title.trim(),body:x.body,
+        color:normalizeColor(x.color),createdAt:typeof x.createdAt==='string'?x.createdAt:'',
+        updatedAt:typeof x.updatedAt==='string'?x.updatedAt:''})):null;
+      const groups={calendar:imported};
+      if(hasRecords)groups.diary={version:1,records:nextRecords};
+      if(hasMarket)groups.market=JSON.parse(window.MarketArchive.encodeBackup(v.marketEntries));
+      if(!confirm(restorePrompt))return;
+      await window.AtomicCalendar.write(groups);restoreApplied=true;
       state=imported;
-      if(!store()){
-        state=old;records=oldRecords;
-        revertKey(STORAGE_KEY,oldMainRaw);
-        if(hasRecords)revertKey(RECORDS_KEY,oldRecordRaw);
-        if(hasMarket)try{window.MarketArchive.replaceAll(oldMarket);}
-        catch(err){console.error('終値履歴の巻き戻しに失敗',err);}
-        return;
-      }
+      if(hasRecords)records=nextRecords;
+      if(hasMarket)window.MarketArchive.adoptBackup(v.marketEntries);
       buildCalendar();renderTemplates();renderRecordTitles();hideOverlay(refs.settingsOverlay);
       applyView(monthKey(TODAY()));
       notify(restoredSummary+'を読み込みました');
-    }catch(error){notify('読み込めません：'+error.message);}
+    }catch(error){if(restoreApplied)window.AtomicCalendar.block();else notify('読み込めません：'+error.message);}
     finally{e.target.value='';}
-  });
+  }));
 
   function showJump(){
     const visible=(refs.visibleMonth.textContent.match(/(\d{4})年(\d+)月/)||[]);
@@ -935,12 +909,13 @@
   });
 
   buildCalendar();chooseEventColor('blue');chooseTemplateColor('blue');chooseRecordColor('blue');
+  document.documentElement.dataset.calendarReady="yes";
   renderOfficialStatus();
   // 最初のカレンダー表示後に公式日程の通信を行い、初期描画と競合させない。
   // 内蔵データ・保存済みデータは通信前から表示する。
   requestAnimationFrame(()=>scrollToMonth(monthKey(TODAY()),'instant'));
   if(location.protocol!=='file:'){
-    window.addEventListener('load',()=>{
+    const start=()=>{
       if('requestIdleCallback' in window){
         window.requestIdleCallback(()=>refreshOfficialData(),{timeout:2500});
       }else{
@@ -949,6 +924,7 @@
       if('serviceWorker' in navigator){
         navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('オフライン準備に失敗',err));
       }
-    },{once:true});
+    };
+    if(document.readyState==='complete')start();else window.addEventListener('load',start,{once:true});
   }
 })();

@@ -6,10 +6,12 @@ import {launch,makePage,serve} from './browser.mjs';
 let site,browser;
 before(async()=>{site=await serve(fileURLToPath(new URL('../',import.meta.url)));browser=await launch()});
 after(async()=>{await browser?.close();await site?.close()});
-async function visit(t){
+async function visit(t,seed=null){
  const {context,page}=await makePage(browser,site.url);
  t.after(()=>context.close());
+ if(seed)await page.addInitScript(values=>Object.entries(values).forEach(([key,value])=>localStorage.setItem(key,value)),seed);
  await page.goto(site.url,{waitUntil:'domcontentloaded'});
+ await page.locator('html[data-atomic-build]').waitFor();
  return page;
 }
 const day=page=>page.locator('button[data-date="2026-12-05"]');
@@ -28,6 +30,7 @@ test('planned entry comes before turf races; both grade switches are independent
  await page.locator('#showG3').uncheck();
  assert.deepEqual((await raceLabels(page)).map(x=>x.slice(0,2)),['GⅡ']);
  await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('html[data-atomic-build]').waitFor();
  assert.deepEqual((await raceLabels(page)).map(x=>x.slice(0,2)),['GⅡ']);
  assert.equal(await day(page).locator('.event-pill,.race-pill').first().innerText(),'予定が先');
 });
@@ -47,6 +50,7 @@ test('record composition events do not duplicate saved text in a mobile-size bro
  await page.locator('#saveRecordBtn').click();
  if(await page.locator('#recordOverlay').isVisible())await page.locator('#recordOverlay .close-btn').click();
  await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('html[data-atomic-build]').waitFor();
  await page.locator('#showRecordsBtn').click();await day(page).click();
  await page.locator('#existingRecords .record-item').filter({hasText:'入力の検証'}).click();
  assert.equal(await page.locator('#recordReadBody').innerText(),'い');
@@ -63,6 +67,7 @@ test('mobile clipboard fallback imports CSV once, rejects duplicate and cancelle
  };
  await paste(csv);
  const rows=page.locator('#marketHistoryList .market-history-entry');
+ await rows.first().waitFor();
  assert.equal(await rows.count(),1);
  assert.match(await rows.first().innerText(),/15,000\.25/);
  assert.ok(dialogs.some(s=>s.includes('保存しました')));
@@ -74,6 +79,7 @@ test('mobile clipboard fallback imports CSV once, rejects duplicate and cancelle
  assert.ok(dialogs.some(s=>s.includes('上書きします')));
  assert.match(await rows.first().innerText(),/15,000\.25/);
  await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('html[data-atomic-build]').waitFor();
  await page.locator('#showRecordsBtn').click();await page.locator('#marketHistoryBtn').click();
  assert.equal(await rows.count(),1);assert.match(await rows.first().innerText(),/15,000\.25/);
 });
@@ -104,14 +110,10 @@ test('mocked cloud sync distinguishes empty, successful and failed reads without
 });
 
 test('per-date diagnostic distinguishes cloud absence, same-date difference, exclusion and errors',async t=>{
- const page=await visit(t);
  const row=(date,nikkei=14000,nikkeiChange=8)=>({date,nikkei,nikkeiChange,topix:1200,topixChange:1,growth250:500,growth250Change:-1});
+ const page=await visit(t,{'nagame-market-closes-v1':JSON.stringify({version:1,entries:[row('2026-11-30'),row('2026-12-02'),row('2026-12-03')]}),'nagame-market-sync-deleted-v1':JSON.stringify(['2026-12-04'])});
  let response={status:200,rows:[row('2026-12-01'),row('2026-12-02'),row('2026-12-03',14000,9),row('2026-12-04')]};
  await page.route('**/rest/v1/rpc/nagame_read_market_closes?*',r=>r.fulfill({status:response.status,json:response.rows}));
- await page.evaluate(rows=>{
-  window.MarketArchive.replaceAll(rows);
-  localStorage.setItem('nagame-market-sync-deleted-v1',JSON.stringify(['2026-12-04']));
- },[row('2026-11-30'),row('2026-12-02'),row('2026-12-03')]);
  await page.locator('#showRecordsBtn').click();await page.locator('#marketHistoryBtn').click();
  const details=page.locator('#marketHistoryOverlay details').filter({hasText:'日付ごとの同期状況'});
  await details.locator('summary').click();
@@ -265,10 +267,12 @@ test('resume retries a failed device write without claiming that the cloud write
  const {page,sheet}=await recoverySheet(t,'hold');
  await page.waitForFunction(()=>!!mockMarket.release);
  await page.evaluate(()=>{
-  const set=Storage.prototype.setItem;
-  Storage.prototype.setItem=function(key,value){
-   if(key==='nagame-market-closes-v1'){Storage.prototype.setItem=set;throw new DOMException('fixture quota','QuotaExceededError')}
-   return set.call(this,key,value);
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(...args){
+   if(this.name==='generations'&&args[1]==='snapshot'){
+    IDBObjectStore.prototype.put=put;throw new DOMException('fixture quota','QuotaExceededError');
+   }
+   return put.apply(this,args);
   };
   mockMarket.mode='ok';mockMarket.release();
  });

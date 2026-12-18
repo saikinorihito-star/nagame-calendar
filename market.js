@@ -1,7 +1,6 @@
 'use strict';
 (() => {
   // 個人用の終値履歴。手動入力と本人専用の検証済み終値同期を保存する。
-  const STORAGE_KEY='nagame-market-closes-v1';
   const METRICS=[
     {id:'nikkei',name:'日経平均',close:'marketNikkeiClose',delta:'marketNikkeiDelta'},
     {id:'topix',name:'TOPIX',close:'marketTopixClose',delta:'marketTopixDelta'},
@@ -42,25 +41,13 @@
     return record;
   }
   let loadError='';
-  const records=new Map();
-  try{
-    const source=localStorage.getItem(STORAGE_KEY);
-    if(source){
-      const parsed=JSON.parse(source);
-      if(parsed.version!==1||!Array.isArray(parsed.entries))throw Error('終値データの形式が異なります');
-      if(parsed.entries.length>10000)throw Error('終値データの件数が多すぎます');
-      for(const row of parsed.entries){
-        const valid=cleanRow(row);
-        records.set(valid.date,valid);
-      }
-    }
-  }catch(err){loadError='保存済み終値データを読み取れません：'+err.message;console.error(err);}
+  const records=validateAll(window.AtomicCalendar.data('market').entries);
   const snapshot=()=>[...records.values()].sort((a,b)=>a.date.localeCompare(b.date)).map(r=>({...r}));
-  function persist(next){
-    if(loadError)throw Error(loadError+'。バックアップを確認してください');
-    localStorage.setItem(STORAGE_KEY,JSON.stringify({version:1,entries:[...next.values()].sort((a,b)=>a.date.localeCompare(b.date))}));
-    records.clear();
-    for(const [key,value] of next)records.set(key,value);
+  const encodeBackup=entries=>({version:1,entries:[...validateAll(entries).values()].sort((a,b)=>a.date.localeCompare(b.date)),skipped:[...readSkipped()]});
+  function adopt(next){records.clear();for(const [key,value] of next)records.set(key,value);}
+  async function persist(next,skip=readSkipped()){
+    await window.AtomicCalendar.write({market:{version:1,entries:[...next.values()].sort((a,b)=>a.date.localeCompare(b.date)),skipped:[...skip]}});
+    adopt(next);
   }
   const indexFormat=new Intl.NumberFormat('ja-JP',{minimumFractionDigits:2,maximumFractionDigits:2});
   const displayValue=x=>x===null||x===undefined?'—':indexFormat.format(x);
@@ -153,7 +140,7 @@
     el('marketForm').classList.remove('hidden');
   });
   el('marketCancelBtn').addEventListener('click',()=>el('marketForm').classList.add('hidden'));
-  el('marketForm').addEventListener('submit',event=>{
+  el('marketForm').addEventListener('submit',window.AtomicCalendar.guard(async event=>{
     event.preventDefault();
     if(!chosenDate||loadError)return;
     try{
@@ -166,16 +153,16 @@
       if(METRICS.every(metric=>clean[metric.id]===null))throw Error('少なくとも1つの指数の終値を入力してください');
       const next=new Map(records);
       next.set(chosenDate,clean);
-      persist(next);
+      await persist(next);
       showForDate(chosenDate);
     }catch(err){window.alert('保存できません：'+err.message);}
-  });
-  el('marketDeleteBtn').addEventListener('click',()=>{
+  }));
+  el('marketDeleteBtn').addEventListener('click',window.AtomicCalendar.guard(async ()=>{
     if(!chosenDate||loadError||!records.has(chosenDate))return;
     if(!window.confirm(japaneseDate(chosenDate)+'の3指数データを削除しますか？（日記と予定は消えません）'))return;
-    try{rememberDeleted(chosenDate);const next=new Map(records);next.delete(chosenDate);persist(next);showForDate(chosenDate);}
+    try{const skipped=readSkipped();skipped.add(chosenDate);if(skipped.size>10000)throw Error("同期除外履歴が上限に達しました");const next=new Map(records);next.delete(chosenDate);await persist(next,skipped);showForDate(chosenDate);}
     catch(err){window.alert('削除できません：'+err.message);}
-  });
+  }));
   function history(){
     const list=el('marketHistoryList');list.replaceChildren();
     if(loadError){const block=document.createElement('p');block.className='market-history-empty';block.textContent=loadError;list.append(block);return;}
@@ -260,7 +247,7 @@
   }
   // iPhoneではユーザーがコピーしたCSVを一度の操作で端末内に取り込める。
   // Clipboard APIはボタン操作時だけ読み込み、外部送信せず保存する。
-  function importClipboardCsv(raw){
+  async function importClipboardCsv(raw){
     if(loadError)throw Error(loadError);
     if(typeof raw!=='string'||raw.length>2000000)throw Error('コピーしたデータの形式または長さを確認してください');
     const text=raw.trim().replace(/^\u0060{3}(?:csv|text)?\s*\n/i,'').replace(/\n\u0060{3}\s*$/,'');
@@ -275,7 +262,7 @@
     if(overwritten&&!window.confirm(overwritten+'営業日分の保存済み終値を上書きします。よろしいですか？'))return 0;
     const next=new Map(records);
     incoming.forEach(row=>next.set(row.date,row));
-    persist(next);
+    await persist(next);
     if(chosenDate)showForDate(chosenDate);
     history();
     window.alert(incoming.length+'営業日分の終値を保存しました。');
@@ -300,37 +287,37 @@
   // そのため権限APIを呼ばず、最初から通常の貼り付け欄を開く。
   const iosClipboard=()=>/iPhone|iPad|iPod/i.test(navigator.userAgent||'')||
     (/Macintosh/i.test(navigator.userAgent||'')&&navigator.maxTouchPoints>1);
-  el('marketPasteBtn').addEventListener('click',async()=>{
+  el('marketPasteBtn').addEventListener('click',window.AtomicCalendar.guard(async ()=>{
     if(iosClipboard()||!navigator.clipboard?.readText){showPasteFallback();return;}
     let text;
     try{text=await navigator.clipboard.readText();}
     catch(err){showPasteFallback();return;}
-    try{importClipboardCsv(text);}
+    try{await importClipboardCsv(text);}
     catch(err){showPasteFallback();el('marketPasteStatus').textContent='コピーした内容を確認して、2行のCSVをペーストしてください。';}
-  });
+  }));
   // iOSの「ペースト」で入力された2行CSVは、保存ボタンを押す前に自動で取り込む。
   // 不完全な入力や手入力途中のテキストでは保存しない。
-  el('marketPasteText').addEventListener('input',()=>{
+  el('marketPasteText').addEventListener('input',window.AtomicCalendar.guard(async ()=>{
     const raw=el('marketPasteText').value.trim();
     const text=raw.replace(/^\u0060{3}(?:csv|text)?\s*\n/i,'').replace(/\n\u0060{3}\s*$/,'');
     const looksComplete=/^date,nikkei,nikkeiChange,topix,topixChange,growth250,growth250Change\s*\r?\n\d{4}-\d{2}-\d{2},/.test(text);
     if(!looksComplete)return;
     try{
       // parseCsv が列数・数字・営業日を確認してから、変更時のみ persist する。
-      const imported=importClipboardCsv(raw);
+      const imported=await importClipboardCsv(raw);
       clearPasteAfterSuccess(imported);
     }catch(err){
       el('marketPasteStatus').textContent='CSVの内容を確認してください：'+err.message;
     }
-  });
-  el('marketPasteApplyBtn').addEventListener('click',()=>{
+  }));
+  el('marketPasteApplyBtn').addEventListener('click',window.AtomicCalendar.guard(async ()=>{
     try{
-      const imported=importClipboardCsv(el('marketPasteText').value);
+      const imported=await importClipboardCsv(el('marketPasteText').value);
       clearPasteAfterSuccess(imported);
     }catch(err){window.alert('取り込めません：'+err.message);}
-  });
+  }));
   el('marketImportBtn').addEventListener('click',()=>el('marketImportFile').click());
-  el('marketImportFile').addEventListener('change',async event=>{
+  el('marketImportFile').addEventListener('change',window.AtomicCalendar.guard(async event=>{
     const file=event.target.files?.[0];
     if(!file)return;
     try{
@@ -341,12 +328,12 @@
       if(!window.confirm(rows.length+'営業日分を取り込みます（既存の日付 '+overwritten+'件は上書き）。続行しますか？'))return;
       const next=new Map(records);
       rows.forEach(r=>next.set(r.date,r));
-      persist(next);
+      await persist(next);
       history();
       window.alert(rows.length+'営業日分の終値を保存しました');
     }catch(err){window.alert('CSVを読み込めません：'+err.message);}
     finally{event.target.value='';}
-  });
+  }));
   // 旧バックアップからの復元では終値データを変更しない。
   function validateAll(entries){
     if(!Array.isArray(entries)||entries.length>10000)throw Error('指数履歴の件数を確認してください');
@@ -358,30 +345,16 @@
     }
     return next;
   }
-  function replaceAll(entries){
-    const next=validateAll(entries);
-    persist(next);
-    if(chosenDate)showForDate(chosenDate);
-    return true;
-  }
-
   // Read-only personal market archive. No secret or market data in the public repository.
   const SYNC_CODE_KEY='nagame-market-sync-code-v1';
-  const SYNC_SKIP_KEY='nagame-market-sync-deleted-v1';
   const SYNC_URL='https://kqkcmfmchrrapglabwwr.supabase.co/rest/v1/rpc/nagame_read_market_closes';
   const SYNC_PUBLIC_KEY='sb_publishable_HHoS-1l2FSMJFh6-pXrLOA_UToQluHE';
   const syncCodeValid=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{43}$/.test(s);
   const readSyncCode=()=>{try{return localStorage.getItem(SYNC_CODE_KEY)||'';}catch{return '';}};
   function readSkipped(){
-    const raw=localStorage.getItem(SYNC_SKIP_KEY);
-    if(!raw)return new Set();
-    const arr=JSON.parse(raw);
-    if(!Array.isArray(arr)||arr.length>10000||arr.some(d=>!realDate(d)))throw Error('同期除外履歴を読み取れません');
-    return new Set(arr);
-  }
-  function rememberDeleted(date){
-    const skip=readSkipped();skip.add(date);
-    localStorage.setItem(SYNC_SKIP_KEY,JSON.stringify([...skip]));
+    const skipped=window.AtomicCalendar.data('market').skipped??[];
+    if(!Array.isArray(skipped)||skipped.length>10000||skipped.some(d=>!realDate(d)))throw Error('同期除外履歴を読み取れません');
+    return new Set(skipped);
   }
   function currentJst(){
     const jst=new Date(Date.now()+9*3600000).toISOString();
@@ -399,22 +372,16 @@
     return result;
   }
   // Reload the latest local snapshot before merging; existing dates always win.
-  function mergeSyncRows(rawRows){
+  async function mergeSyncRows(rawRows){
     if(loadError)throw Error(loadError);
     const rows=validateSyncRows(rawRows), skip=readSkipped();
-    const disk=localStorage.getItem(STORAGE_KEY);
-    let next=new Map(records);
-    if(disk){
-      const parsed=JSON.parse(disk);
-      if(parsed.version!==1)throw Error('終値データの形式が異なります');
-      next=validateAll(parsed.entries);
-    }
+    const next=validateAll(window.AtomicCalendar.data('market').entries);
     const addedDates=new Set();
     for(const row of rows){
       if(!next.has(row.date)&&!skip.has(row.date)){next.set(row.date,row);addedDates.add(row.date);}
     }
-    if(addedDates.size)persist(next);
-    else if(disk){records.clear();for(const [key,value] of next)records.set(key,value);}
+    if(addedDates.size)await persist(next);
+    else adopt(next);
     if(chosenDate&&el('marketForm').classList.contains('hidden'))showForDate(chosenDate);
     if(!el('marketHistoryOverlay').classList.contains('hidden'))history();
     return addedDates;
@@ -467,9 +434,7 @@
     if(lastDiagnostic.error)return lastDiagnostic.error;
     if(lastDiagnostic.deviceError&&lastDiagnostic.rows.has(date))return 'クラウド保存済み。端末への保存を確認できません。';
     try{
-      const raw=localStorage.getItem(STORAGE_KEY),stored=raw?JSON.parse(raw):null;
-      if(stored&&stored.version!==1)throw Error('端末の保存形式が異なります');
-      const local=stored?validateAll(stored.entries).get(date):null;
+      const local=records.get(date);
       const cloud=lastDiagnostic.rows.get(date);
       const skipped=!local&&readSkipped().has(date);
       if(!cloud){
@@ -485,7 +450,6 @@
   }
   diagnostic.addEventListener('toggle',()=>{if(diagnostic.open){diagnosticDate.value ||= recentFinishedSession();renderSyncDiagnostic();}});
   diagnosticDate.addEventListener('input',renderSyncDiagnostic);
-  window.addEventListener('storage',e=>{if(e.key===STORAGE_KEY||e.key===SYNC_SKIP_KEY)renderSyncDiagnostic();});
 
   el('marketHistoryList').before(syncPanel);
   syncStatus.textContent=readSyncCode()?'自動同期を設定済み。起動時に確認します。':'未設定：本人専用の同期コードを登録してください。';
@@ -540,7 +504,7 @@
       const rows=await fetchSyncRows(code);
       if(generation!==syncGeneration||code!==readSyncCode())return;
       cloudSnapshot={at:stamp(),rows:new Map(rows.map(row=>[row.date,row])),added:new Set()};
-      const added=mergeSyncRows(rows);
+      const added=await mergeSyncRows(rows);
       cloudSnapshot.added=added;lastDiagnostic=cloudSnapshot;
       syncStatus.textContent=added.size?added.size+'営業日分を自動登録しました。':'同期完了：新しい未登録データはありません。';
     }catch(err){if(generation===syncGeneration&&code===readSyncCode()){
@@ -606,5 +570,7 @@
   };
   window.addEventListener('pageshow',()=>{void syncMarket(true).finally(refreshDailyStatus);});
   window.addEventListener('focus',()=>{void resumeSync().finally(refreshDailyStatus);});
-  window.MarketArchive={showForDate:openMarketDate,getAll:snapshot,replaceAll,validateAll};
+  window.MarketArchive={showForDate:openMarketDate,getAll:snapshot,validateAll,
+    encodeBackup:entries=>JSON.stringify(encodeBackup(entries)),
+    adoptBackup:entries=>{adopt(validateAll(entries));if(chosenDate)openMarketDate(chosenDate);}};
 })();
