@@ -21,7 +21,7 @@ test('planned entry comes before turf races; both grade switches are independent
  const page=await visit(t);
  assert.deepEqual((await raceLabels(page)).map(x=>x.slice(0,2)),['GⅡ','GⅢ']);
  await day(page).click();await page.locator('#eventTitle').fill('予定が先');await page.locator('#saveEventBtn').click();
- if(await page.locator('#dayOverlay').isVisible())await page.locator('#dayOverlay .close-btn').click();
+ await page.locator('#dayOverlay').waitFor({state:'hidden'});
  assert.equal(await day(page).locator('.event-pill,.race-pill').first().innerText(),'予定が先');
  await page.locator('#settingsBtn').click();
  await page.locator('#showG2').uncheck();
@@ -48,7 +48,7 @@ test('record composition events do not duplicate saved text in a mobile-size bro
  });
  assert.equal(await field.inputValue(),'い');
  await page.locator('#saveRecordBtn').click();
- if(await page.locator('#recordOverlay').isVisible())await page.locator('#recordOverlay .close-btn').click();
+ await page.locator('#recordOverlay').waitFor({state:'hidden'});
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('html[data-atomic-build]').waitFor();
  await page.locator('#showRecordsBtn').click();await day(page).click();

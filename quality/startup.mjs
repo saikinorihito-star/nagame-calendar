@@ -16,6 +16,8 @@ try{
   const {context,page}=await makePage(browser,site.url,{phone,fixedDate:false});
   try{
    await page.goto(site.url,{waitUntil:'domcontentloaded'});
+   // The integrated app opens its store before binding UI handlers; measure actual readiness.
+   if(await page.locator('#atomicStartup').count())await page.locator('html[data-atomic-build]').waitFor();
    await page.locator('#quickAddBtn').click();
    await page.locator('#eventTitle').waitFor({state:'visible'});
    return await page.evaluate(()=>{
