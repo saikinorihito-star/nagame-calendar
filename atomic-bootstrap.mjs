@@ -1,4 +1,4 @@
-import {current,seed,commit} from './snapshot-store.mjs?v=1216-3-capacity-pinned';
+import {current,seedPending,finishMigration,commit} from './snapshot-store.mjs?v=1216-4-migration-pending';
 
 const dialog=document.querySelector('#atomicStartup');
 const message=document.querySelector('#atomicStartupMessage');
@@ -48,23 +48,17 @@ let saved,busy=false;
 try{
   dialog.showModal();
   saved=await current();
+  const capture=()=>{
+    const raw=keys.map(k=>localStorage.getItem(k));
+    return {groups:migrate(raw),presence:raw.map(v=>v!==null)};
+  };
   if(!saved){
-    const read=()=>keys.map(k=>localStorage.getItem(k));
-    const raw=read();const groups=migrate(raw);
-    try{saved=await seed(groups);}
+    const {groups,presence}=capture();
+    try{saved=await seedPending(groups,presence);}
     catch(error){if(error.message!=='already-initialized')throw error;saved=await current();}
-    // Original keys are not modified. Do not silently continue if an old
-    // screen was writing during the initial copy.
-    if(read().some((v,i)=>v!==raw[i])){
-      const savedGroups=JSON.stringify(saved.groups);
-      const latest=read();
-      // Only replace a copy that is still identical to the captured legacy data.
-      if(saved.rev!==1||savedGroups!==JSON.stringify(groups))throw Error('migration conflict');
-      saved=await commit(saved.rev,migrate(latest));
-      if(read().some((v,i)=>v!==latest[i]))throw Error('migration conflict');
-    }
   }
-  if(!saved)throw Error('missing snapshot');
+  if(saved&&Object.prototype.hasOwnProperty.call(saved,'migrationPending'))saved=await finishMigration(capture);
+  if(!saved||Object.prototype.hasOwnProperty.call(saved,'migrationPending'))throw Error('missing active snapshot');
   window.AtomicCalendar=Object.freeze({
     data:key=>structuredClone(saved.groups[key]),
     block:stop,
@@ -101,9 +95,9 @@ try{
     const script=document.createElement('script');
     script.onload=resolve;script.onerror=reject;script.src=path;document.body.append(script);
   });
-  await load('./app.js?v=1216-3-capacity-pinned');
-  await load('./market.js?v=1216-3-capacity-pinned');
+  await load('./app.js?v=1216-4-migration-pending');
+  await load('./market.js?v=1216-4-migration-pending');
   if(!window.MarketArchive||document.documentElement.dataset.calendarReady!=='yes')throw Error('initialization failed');
   dialog.close();
-  document.documentElement.dataset.atomicBuild='integrated-1216-capacity-pinned';
+  document.documentElement.dataset.atomicBuild='integrated-1216-migration-pending';
 }catch(error){stop();console.error(error?.name);}

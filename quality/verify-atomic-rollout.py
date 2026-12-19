@@ -39,7 +39,7 @@ async def ready(page,url,integrated):
  await page.goto(url,wait_until='domcontentloaded')
  if integrated:
   try:
-   await expect(page.locator('html')).to_have_attribute('data-atomic-build','integrated-1216-capacity-pinned',timeout=6000)
+   await expect(page.locator('html')).to_have_attribute('data-atomic-build','integrated-1216-migration-pending',timeout=6000)
   except AssertionError:
    print('BOOT',await page.evaluate("""({scripts:[...document.scripts].map(s=>s.src),msg:document.querySelector('#atomicStartupMessage')?.textContent,state:document.documentElement.dataset.calendarReady,c:navigator.serviceWorker.controller?.scriptURL})"""),flush=True)
    raise

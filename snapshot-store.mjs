@@ -52,7 +52,7 @@ export async function current(){
   });
  }finally{db.close();}
 }
-async function change(expected, supplied, init){
+async function change(expected, supplied, init, initialPresence){
  const changes=safeChanges(supplied,init);
  if(!init&&(!Number.isSafeInteger(expected)||expected<1))throw new Error('invalid-revision');
  const db=await connect();
@@ -70,10 +70,12 @@ async function change(expected, supplied, init){
     try{
      if(init&&r.result!==undefined)throw new Error('already-initialized');
      const previous=init?null:verify(r.result);
+     if(!init&&own(previous,'migrationPending'))throw new Error('migration-pending');
      if(!init&&previous.rev!==expected)throw new Error('revision-conflict');
      if(!init&&previous.rev===Number.MAX_SAFE_INTEGER)throw new Error('revision-overflow');
      const groups=Object.fromEntries(GROUPS.map(k=>[k,own(changes,k)?changes[k]:previous.groups[k]]));
      output={rev:init?1:previous.rev+1,groups};
+     if(init)output.migrationPending=initialPresence;
      // One whole record replaces all three groups atomically; no second storage API
      // and no compensating write. Resolve only on transaction completion.
      s.put(output,ACTIVE);
@@ -82,5 +84,38 @@ async function change(expected, supplied, init){
   });
  }finally{db.close();}
 }
-export const seed=(groups)=>change(null,groups,true);
+export const seedPending=(groups,presence)=>{
+ if(!Array.isArray(presence)||presence.length!==4||!presence.every(x=>typeof x==='boolean'))
+  throw new Error('invalid-migration-marker');
+ return change(null,groups,true,[...presence]);
+};
+export async function finishMigration(capture){
+ const db=await connect();
+ try{
+  return await new Promise((resolve,reject)=>{
+   const t=db.transaction(STORE,'readwrite',{durability:'strict'});
+   let output,reason;
+   t.onabort=()=>reject(reason??t.error??new Error('migration-aborted'));
+   t.oncomplete=()=>resolve(output);
+   const stop=error=>{reason=error;try{t.abort();}catch{reject(error);}};
+   if(t.durability!=='strict'){stop(new Error('strict-unavailable'));return;}
+   const store=t.objectStore(STORE), request=store.get(ACTIVE);
+   request.onsuccess=()=>{
+    try{
+     const previous=verify(request.result);
+     if(!own(previous,'migrationPending')){output=previous;return;}
+     const mask=previous.migrationPending;
+     if(previous.rev!==1||!Array.isArray(mask)||mask.length!==4||!mask.every(x=>typeof x==='boolean'))
+      throw new Error('invalid-migration-marker');
+     // Capture the latest legacy snapshot synchronously in this transaction.
+     // Pending is never exposed to the user as a successfully migrated state.
+     const {groups,presence}=capture();
+     if(mask.some((had,i)=>had&&!presence[i]))throw new Error('legacy-source-missing');
+     output={rev:2,groups:safeChanges(groups,true)};
+     store.put(output,ACTIVE);
+    }catch(e){stop(e);}
+   };
+  });
+ }finally{db.close();}
+}
 export const commit=(expected,changes)=>change(expected,changes,false);
