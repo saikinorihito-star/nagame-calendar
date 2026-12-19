@@ -229,7 +229,10 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"><span id="toastText"></span><button id="undoBtn" class="undo-btn hidden" type="button">取り消す</button></div>
   <script src="./holidays.js?v=20261208-official-revision"></script>
   <script src="./races.js?v=20261208-official-revision"></script>
-  <script src="./app.js?v=20261208-official-revision"></script>
-  <script src="./market.js?v=20261210-sync-recovery"></script>
+  <dialog id="atomicStartup" aria-labelledby="atomicStartupMessage">
+    <p id="atomicStartupMessage">保存データを確認しています。初回更新時は、旧画面で編集を続けないでください。</p>
+    <button id="atomicRetry" type="button" hidden>開き直す</button>
+  </dialog>
+  <script type="module" src="./atomic-bootstrap.mjs?v=1216-4-migration-pending"></script>
 </body>
 </html>
