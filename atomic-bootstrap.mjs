@@ -1,4 +1,4 @@
-import {current,seed,commit} from './snapshot-store.mjs?v=1216-1';
+import {current,seed,commit} from './snapshot-store.mjs?v=1216-3-capacity-pinned';
 
 const dialog=document.querySelector('#atomicStartup');
 const message=document.querySelector('#atomicStartupMessage');
@@ -101,9 +101,9 @@ try{
     const script=document.createElement('script');
     script.onload=resolve;script.onerror=reject;script.src=path;document.body.append(script);
   });
-  await load('./app.js?v=1216-1');
-  await load('./market.js?v=1216-1');
+  await load('./app.js?v=1216-3-capacity-pinned');
+  await load('./market.js?v=1216-3-capacity-pinned');
   if(!window.MarketArchive||document.documentElement.dataset.calendarReady!=='yes')throw Error('initialization failed');
   dialog.close();
-  document.documentElement.dataset.atomicBuild='integrated-1216';
+  document.documentElement.dataset.atomicBuild='integrated-1216-capacity-pinned';
 }catch(error){stop();console.error(error?.name);}

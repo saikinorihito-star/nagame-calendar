@@ -297,3 +297,22 @@ test('changing the sync setting in another tab discards its predecessor’s dela
  assert.equal(await page.evaluate(()=>mockMarket.calls),2);
  assert.deepEqual(await page.evaluate(()=>window.MarketArchive.getAll()),[]);
 });
+
+test('restore release pins both entry URLs and all four storage-related scripts',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {createHash}=await import('node:crypto');
+ const {runInNewContext}=await import('node:vm');
+ const worker=await readFile(new URL('../sw.js',import.meta.url),'utf8');
+ const scope='https://example.test/calendar/';
+ const {pins,assets}=runInNewContext(worker+'\n;({pins:[...PINNED],assets:ASSETS})',{
+  self:{registration:{scope},addEventListener(){}},URL,
+ });
+ const liveFiles=['','index.html','atomic-bootstrap.mjs','snapshot-store.mjs','app.js','market.js'];
+ assert.deepEqual(Array.from(pins,([url])=>new URL(url).pathname.slice(new URL(scope).pathname.length)),liveFiles);
+ for(const [url,integrity] of pins){
+  const relative=url.slice(scope.length);
+  assert.ok(assets.includes('./'+relative),url);
+  const source=await readFile(new URL('../'+(relative.split('?')[0]||'index.html'),import.meta.url));
+  assert.equal(integrity,'sha256-'+createHash('sha256').update(source).digest('base64'),url);
+ }
+});

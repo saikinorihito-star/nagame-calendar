@@ -6,6 +6,7 @@
     {id:'topix',name:'TOPIX',close:'marketTopixClose',delta:'marketTopixDelta'},
     {id:'growth250',name:'グロース250',close:'marketGrowthClose',delta:'marketGrowthDelta'}
   ];
+  const MAX_STORED_ENTRIES=10000;
   const el=id=>document.getElementById(id);
   const numeric=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<100000000;
   const realDate=s=>{
@@ -46,6 +47,7 @@
   const encodeBackup=entries=>({version:1,entries:[...validateAll(entries).values()].sort((a,b)=>a.date.localeCompare(b.date)),skipped:[...readSkipped()]});
   function adopt(next){records.clear();for(const [key,value] of next)records.set(key,value);}
   async function persist(next,skip=readSkipped()){
+    if(next.size>MAX_STORED_ENTRIES)throw Error('終値履歴の保存上限（1万営業日）に達しました。既存の記録は保持しています。');
     await window.AtomicCalendar.write({market:{version:1,entries:[...next.values()].sort((a,b)=>a.date.localeCompare(b.date)),skipped:[...skip]}});
     adopt(next);
   }
@@ -336,7 +338,7 @@
   }));
   // 旧バックアップからの復元では終値データを変更しない。
   function validateAll(entries){
-    if(!Array.isArray(entries)||entries.length>10000)throw Error('指数履歴の件数を確認してください');
+    if(!Array.isArray(entries)||entries.length>MAX_STORED_ENTRIES)throw Error('指数履歴の件数を確認してください');
     const next=new Map();
     for(const item of entries){
       const row=cleanRow(item);
