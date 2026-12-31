@@ -128,6 +128,31 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
   window.visualViewport?.addEventListener('resize',resize);
   window.visualViewport?.addEventListener('scroll',resize);
   window.addEventListener('resize',resize);
+  const reason=el('tradeReason'),heading=el('tradeHeading');
+  let scrollBeforeReason=0;
+  function expandReason(){
+    if(!dialog.open||dialog.classList.contains('reason-open'))return;
+    scrollBeforeReason=form.scrollTop;
+    dialog.classList.add('reason-open');
+    heading.textContent='売買理由';
+    message('');
+    form.scrollTop=0;
+    resize();
+  }
+  function collapseReason(){
+    if(!dialog.classList.contains('reason-open'))return false;
+    reason.blur();
+    dialog.classList.remove('reason-open');
+    heading.textContent=current?'売買を編集':'売買を記録';
+    form.scrollTop=scrollBeforeReason;
+    return true;
+  }
+  reason.addEventListener('focus',expandReason);
+  // 必須項目に不備があるときはブラウザがフォーカスする前にフォームを戻す。
+  form.addEventListener('invalid',collapseReason,true);
+  form.addEventListener('scroll',()=>{
+    if(form.scrollLeft!==0)form.scrollLeft=0;
+  },{passive:true});
   const mayDiscard=()=>!dirty||confirm('入力した変更を破棄しますか？');
   function open(date,t=null){
     if(dialog.open&&!mayDiscard())return;
@@ -155,12 +180,12 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
       }
     }
     if(!dialog.open)dialog.showModal();
-    resize();form.scrollTop=0;day.scrollLeft=0;loadNames();lookup();
+    resize();form.scrollTop=0;form.scrollLeft=0;loadNames();lookup();
   }
   el('tradeDate').addEventListener('change',()=>el('tradeDayList').classList.add('hidden'));
   form.addEventListener('input',()=>{dirty=true;message('');});
-  dialog.addEventListener('cancel',e=>{if(!mayDiscard())e.preventDefault();});
-  el('tradeCancel').onclick=()=>{if(mayDiscard())dialog.close();};
+  dialog.addEventListener('cancel',e=>{if(collapseReason()||!mayDiscard())e.preventDefault();});
+  el('tradeCancel').onclick=()=>{if(!collapseReason()&&mayDiscard())dialog.close();};
   function save(next,text){
     try{replace(next);}catch(e){message('保存できません。'+(e.name==='QuotaExceededError'?'端末の空き容量を確認してください。':e.message));return;}
     dialog.close();dirty=false;refresh();notify(text);
@@ -184,6 +209,7 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
   });
   form.onsubmit=e=>{
     e.preventDefault();
+    collapseReason();
     const c=normalize(code.value),now=new Date().toISOString();
     if(!validCode(c)){message('銘柄コードを確認してください。');code.focus();return;}
     if(!name.value.trim()){message('銘柄名を入力してください。');name.focus();return;}
@@ -274,7 +300,11 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
       b.append(top,mid);
       if(t.price!==undefined)b.append(node('span','trade-unit',yen(t.price)+' × '+t.shares.toLocaleString('ja-JP')+'株'));
       if(t.reason)b.append(node('span','trade-preview',t.reason));
-      b.onclick=()=>open(t.date,t);container.append(b);shown++;
+      b.onclick=e=>{
+        open(t.date,t);
+        if(e.target.closest('.trade-preview'))reason.focus({preventScroll:true});
+      };
+      container.append(b);shown++;
     }
     el('tradeMore').classList.toggle('hidden',shown>=filtered.length);
   }

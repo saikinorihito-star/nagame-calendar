@@ -1,8 +1,8 @@
 // Run from the repository root with Playwright and Chromium installed: node scripts/test_trades.cjs
-const {chromium}=require('playwright');
+const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('fs');
 (async()=>{
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+const browser=process.env.TEST_WEBKIT?await webkit.launch({executablePath:webkit.executablePath()}):await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
 const ctx=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,serviceWorkers:'block',timezoneId:'Asia/Tokyo'});
 const p=await ctx.newPage();await p.clock.setFixedTime(new Date('2026-12-31T03:00:00Z'));p.setDefaultTimeout(10000);let errors=[];
 p.on('pageerror',e=>{errors.push(e.message);console.log('ERROR',e.message)});p.on('dialog',async d=>{console.log(d.message());await d.accept()});
@@ -13,6 +13,12 @@ await p.route("**/*",r=>{const url=new URL(r.request().url());if(url.hostname!==
 await p.goto('http://127.0.0.1:8135');
 await p.evaluate(()=>{localStorage.setItem('nagame-calendar-records-v1',JSON.stringify({version:1,records:[{id:'old',title:'普通の日記',date:'2026-12-31',body:'本文',color:'blue'}]}))});
 await p.reload();await click('#showTradesBtn');await click('#quickAddBtn');
+await l('#tradeReason').tap();
+assert.equal(await txt('#tradeHeading'),'売買理由');
+await fill('#tradeReason','未入力の欄があっても文章を保持');
+await click(submit);
+assert(await l('#tradeCode').isVisible());assert.equal((await read()).length,0);
+assert.equal(await l('#tradeReason').inputValue(),'未入力の欄があっても文章を保持');
 await fill('#tradeDate','2026-12-31');await fill('#tradeCode','７２０３');await p.waitForFunction(()=>document.querySelector('#tradeName').value==='トヨタ自動車');
 await click('input[value=buy]');await fill('#tradePrice','２，５００');await fill('#tradeShares','１００');
 assert.equal(await txt('#tradeTotal'),'250,000円');
@@ -21,9 +27,19 @@ assert.equal(await txt('#tradeTotal'),'370.35円');
 await fill('#tradeShares','0');assert.equal(await txt('#tradeTotal'),'—');
 await fill('#tradePrice','2500');await fill('#tradeShares','100');await fill('#tradeReason','決算の見直し\nためし, "内容"');
 
+assert.equal(await txt('#tradeHeading'),'売買理由');
+assert(!await l('#tradeShares').isVisible());
+await click('#tradeCancel');
+assert.equal(await txt('#tradeTotal'),'250,000円');
+assert.equal(await l('#tradeReason').inputValue(),'決算の見直し\nためし, "内容"');
+assert.equal((await read()).length,0);
+await l('#tradeReason').tap();
 await click(submit);assert.equal((await read())[0].profit,null);assert.equal((await read())[0].amount,250000);
 assert.equal((await read())[0].price,2500);assert.equal((await read())[0].shares,100);
 await l('.trade-row').first().click();assert.equal(await txt('#tradeTotal'),'250,000円');await click('#tradeCancel');
+await l('.trade-preview').first().tap();
+assert.equal(await txt('#tradeHeading'),'売買理由');
+await click('#tradeCancel');await click('#tradeCancel');
 console.log('new ok');
 async function save(date,c,profit,sign,reason){
  await click('#quickAddBtn');await fill('#tradeDate',date);await fill('#tradeCode',c);
@@ -74,12 +90,29 @@ await p.reload();await click('#showTradesBtn');assert((await read()).some(r=>r.a
 await click('#showTradesBtn');await click('#quickAddBtn');await fill('#tradeCode','999Z');await fill('#tradeName','手入力');await click('input[value=buy]');await fill('#tradeShares','100');await fill('#tradePrice','-1');await click(submit);assert(await l('#tradeError').isVisible());await fill('#tradePrice','500');
 await p.evaluate(()=>localStorage.setItem('nagame-trades-v1','{"version":1,"trades":[]}'));
 await click(submit);assert(await l('#tradeError').isVisible());assert.equal((await read()).length,0);assert.equal(await l('#tradePrice').inputValue(),'500');
-for(const width of [320,393,1280]){
+for(const width of [320,393,402,1280]){
+ await p.setViewportSize({width,height:820});await p.waitForTimeout(120);
+ const form=l('#tradeForm');
+ assert(await form.evaluate(f=>{
+   f.scrollLeft=100;
+   return f.scrollLeft===0 && f.scrollWidth<=f.clientWidth+1 &&
+     Array.from(f.querySelectorAll('input,textarea,select')).every(item=>{
+       const b=item.getBoundingClientRect(),box=f.getBoundingClientRect();
+       return b.left>=box.left-1 && b.right<=box.right+1;
+     });
+ }));
+ await l('#tradeReason').tap();
+ assert.equal(await txt('#tradeHeading'),'売買理由');
+ assert((await l('#tradeReason').boundingBox()).height>700);
+ await fill('#tradeReason','日本語と長文の確認'.repeat(120));
  await p.setViewportSize({width,height:340});await p.waitForTimeout(120);await l('#tradeReason').focus();
  await p.waitForTimeout(100);
  console.log('layout',width,await l('#tradeDialog').boundingBox(),await l('#tradeReason').boundingBox());
  assert(await l('#tradeForm').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
  assert((await l(submit).boundingBox()).y>=0);
+ const rect=await l('#tradeReason').boundingBox();
+ assert(rect.height>=240 && rect.y+rect.height<=341);
+ await click('#tradeCancel');assert.equal(await l('#tradeReason').inputValue(),'日本語と長文の確認'.repeat(120));
 }
 assert.deepEqual(errors,[]);console.log('PASS');await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -1641,7 +1641,7 @@ body.record-composing .toast {
 }
 #tradePanel {max-width:760px;margin:auto;padding:14px 16px}
 .trade-filters,.trade-fields,.trade-profit,.trade-stats,.trade-side {
-  display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0
 }
 #tradeQuery,.trade-breakdown {grid-column:1/-1}
 .trade-filters :is(input,select),#tradeForm :is(input:not([type=radio]),select,textarea) {
@@ -1675,11 +1675,21 @@ body.record-composing .toast {
   border:0;color:var(--ink);margin:0;overflow:hidden
 }
 #tradeDialog::backdrop {background:white}
-.trade-editor {height:100%;display:flex;flex-direction:column;max-width:720px;margin:auto}
-.trade-editor header {padding:7px 0;border-bottom:1px solid var(--line)}
+.trade-editor {width:100%;min-width:0;height:100%;display:flex;flex-direction:column;max-width:720px;margin:auto}
+.trade-editor header {flex:none;padding:7px 0;border-bottom:1px solid var(--line)}
 .trade-editor header button {flex:none;min-height:44px;font-size:15px;padding:8px 16px}
-#tradeForm {overflow-y:auto;overscroll-behavior:contain;padding:14px 4px 32px;display:flex;flex-direction:column;gap:16px;scroll-padding:14px}
-#tradeForm>* {flex-shrink:0}
+#tradeForm {
+  width:100%;min-width:0;min-height:0;flex:1 1 0;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;
+  padding:14px 4px 32px;display:flex;flex-direction:column;gap:16px;scroll-padding:14px}
+#tradeForm>* {flex-shrink:0;min-width:0;max-width:100%}
+#tradeForm :is(input,select,textarea) {max-width:100%}
+/* WebKitの日付欄が左右の余白を含めてフォームの幅を超えないようにする。 */
+#tradeForm #tradeDate {
+  -webkit-appearance:none;appearance:none;box-sizing:border-box;
+  min-width:0;width:100%;max-width:100%;text-align:left
+}
+#tradeDate::-webkit-date-and-time-value {text-align:left;min-width:0;margin:0}
 #tradeForm label {display:block;color:#485c7c;font-size:14px;font-weight:650;min-width:0}
 #tradeForm label input,#tradeForm textarea,.trade-profit {margin-top:6px}
 .trade-fields {grid-template-columns:minmax(100px,30%) minmax(0,1fr)}
@@ -1694,8 +1704,8 @@ body.record-composing .toast {
 .trade-profit {grid-template-columns:110px minmax(0,1fr)}
 #tradeForm #tradeReason {font-size:18px;line-height:1.75;min-height:170px;resize:vertical}
 #tradeForm #tradeDelete {min-height:44px}
-#tradeDayList {display:flex;gap:8px;overflow:auto}
-#tradeDayList button {white-space:nowrap;min-height:42px}
+#tradeDayList {display:flex;gap:8px;flex-wrap:wrap}
+#tradeDayList button {max-width:100%;overflow-wrap:anywhere;min-height:42px}
 #tradeDayList button[aria-pressed=true] {background:#e4ecfd;color:#294b90}
 #tradeError {padding:10px;font-size:14px;color:#a52b42;background:#fff1f4;overflow-wrap:anywhere}
 
@@ -1708,3 +1718,19 @@ body.record-composing .toast {
 #tradeTotal {font-size:20px;color:var(--primary);overflow-wrap:anywhere;min-width:0;text-align:right}
 #tradeLegacy {display:block;color:#586883;margin-top:6px;line-height:1.5}
 .trade-unit {display:block;color:#596b86;font-size:13px;margin-top:5px}
+
+
+/* 同じ本文欄を拡張し、日本語変換中もフォーカスを保持する。 */
+#tradeDialog.reason-open #tradeForm {overflow:hidden;padding:8px 0;gap:0}
+#tradeDialog.reason-open #tradeForm > :not(.trade-reason) {display:none}
+#tradeDialog.reason-open .trade-reason {
+  display:flex;flex-direction:column;flex:1 1 0;min-height:0
+}
+#tradeDialog.reason-open .trade-reason > span {
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)
+}
+#tradeDialog.reason-open #tradeReason {
+  flex:1 1 0;min-height:0;height:0;margin:0;resize:none;
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;overflow-wrap:anywhere;
+  font-size:18px;line-height:1.8;padding:10px 4px;border:0;border-radius:0;outline:none
+}
