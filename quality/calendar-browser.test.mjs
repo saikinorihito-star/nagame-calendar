@@ -9,11 +9,18 @@ after(async()=>{await browser?.close();await site?.close()});
 async function visit(t){
  const {context,page}=await makePage(browser,site.url);
  t.after(()=>context.close());
+ page.setDefaultTimeout(7000);
  await page.goto(site.url,{waitUntil:'domcontentloaded'});
  return page;
 }
 const day=page=>page.locator('button[data-date="2026-12-05"]');
 const raceLabels=page=>day(page).locator('.race-pill').allTextContents();
+async function marketDay(page,date){
+ await page.locator('#showTradesBtn').click();
+ await page.locator('#marketDayBtn').click();
+ await page.locator('#marketDayDate').fill(date);
+ return page.locator('#marketDayOverlay');
+}
 
 test('planned entry comes before turf races; both grade switches are independent and persist',async t=>{
  const page=await visit(t);
@@ -44,6 +51,7 @@ test('record composition events do not duplicate saved text in a mobile-size bro
   el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:'い'}));
  });
  assert.equal(await field.inputValue(),'い');
+ await page.locator('#recordComposeBack').click();
  await page.locator('#saveRecordBtn').click();
  if(await page.locator('#recordOverlay').isVisible())await page.locator('#recordOverlay .close-btn').click();
  await page.reload({waitUntil:'domcontentloaded'});
@@ -58,7 +66,7 @@ test('mobile clipboard fallback imports CSV once, rejects duplicate and cancelle
  page.on('dialog',async d=>{dialogs.push(d.message());await (d.type()==='confirm'?d.dismiss():d.accept())});
  const csv='date,nikkei,nikkeiChange,topix,topixChange,growth250,growth250Change\n2026-12-04,15000.25,30,1500.12,-10,500.01,3';
  const paste=async content=>{
-  await page.locator('#showRecordsBtn').click();await page.locator('#marketPasteBtn').click();
+  await page.locator('#showTradesBtn').click();await page.locator('#marketPasteBtn').click();
   await page.locator('#marketPasteText').fill(content);
  };
  await paste(csv);
@@ -74,7 +82,7 @@ test('mobile clipboard fallback imports CSV once, rejects duplicate and cancelle
  assert.ok(dialogs.some(s=>s.includes('上書きします')));
  assert.match(await rows.first().innerText(),/15,000\.25/);
  await page.reload({waitUntil:'domcontentloaded'});
- await page.locator('#showRecordsBtn').click();await page.locator('#marketHistoryBtn').click();
+ await page.locator('#showTradesBtn').click();await page.locator('#marketHistoryBtn').click();
  assert.equal(await rows.count(),1);assert.match(await rows.first().innerText(),/15,000\.25/);
 });
 
@@ -83,7 +91,7 @@ test('mocked cloud sync distinguishes empty, successful and failed reads without
  let response={status:200,rows:[]};
  const row=(date,nikkei)=>({date,nikkei,nikkeiChange:8,topix:1200,topixChange:1,growth250:500,growth250Change:-1});
  await page.route('**/rest/v1/rpc/nagame_read_market_closes?*',r=>r.fulfill({status:response.status,json:response.rows}));
- await page.locator('#showRecordsBtn').click();await page.locator('#marketHistoryBtn').click();
+ await page.locator('#showTradesBtn').click();await page.locator('#marketHistoryBtn').click();
  await page.getByRole('button',{name:'自動同期の設定'}).click();
  const status=page.locator('#marketHistoryOverlay .market-clipboard-help [role="status"]').first();
  const sync=page.getByRole('button',{name:'今すぐ株価を同期'});
@@ -112,7 +120,7 @@ test('per-date diagnostic distinguishes cloud absence, same-date difference, exc
   window.MarketArchive.replaceAll(rows);
   localStorage.setItem('nagame-market-sync-deleted-v1',JSON.stringify(['2026-12-04']));
  },[row('2026-11-30'),row('2026-12-02'),row('2026-12-03')]);
- await page.locator('#showRecordsBtn').click();await page.locator('#marketHistoryBtn').click();
+ await page.locator('#showTradesBtn').click();await page.locator('#marketHistoryBtn').click();
  const details=page.locator('#marketHistoryOverlay details').filter({hasText:'日付ごとの同期状況'});
  await details.locator('summary').click();
  const input=details.locator('input[type="date"]'),status=details.getByRole('status');
@@ -135,16 +143,20 @@ test('per-date diagnostic distinguishes cloud absence, same-date difference, exc
  assert.deepEqual(await page.evaluate(()=>window.MarketArchive.getAll()),stored);
 });
 
-test('unconfigured date opens setup in place, then pulls closes and preserves the diary draft',async t=>{
+test('unconfigured stock diary date opens setup in place, pulls closes and preserves the saved diary',async t=>{
  const page=await visit(t);
  const rows=[{date:'2026-12-04',nikkei:59354.99,nikkeiChange:-657.34,topix:3870.89,topixChange:-22.35,growth250:675.77,growth250Change:-8.84}];
  let calls=0;
  await page.route('**/rest/v1/rpc/nagame_read_market_closes?*',r=>{calls++;return r.fulfill({status:200,json:rows})});
  await page.locator('#showRecordsBtn').click();
  await page.locator('button[data-date="2026-12-04"]').click();
- const sheet=page.locator('#recordOverlay');
- await sheet.locator('#recordTitle').fill('日記の下書き');
- await sheet.locator('#recordBody').fill('編集中');
+ const diary=page.locator('#recordOverlay');
+ await diary.locator('#recordTitle').fill('日記の下書き');
+ await diary.locator('#recordBody').fill('編集中');
+ await diary.locator('#recordComposeBack').click();
+ assert.equal(await diary.getByRole('button',{name:'自動同期を設定'}).count(),0);
+ await diary.locator('#saveRecordBtn').click();
+ const sheet=await marketDay(page,'2026-12-04');
  const setup=sheet.getByRole('button',{name:'自動同期を設定'});
  await setup.click();
  const code=sheet.getByRole('textbox',{name:'本人専用の同期コード'});
@@ -157,13 +169,17 @@ test('unconfigured date opens setup in place, then pulls closes and preserves th
  await sheet.locator('#marketDailyValues').filter({hasText:'59,354.99'}).waitFor();
  assert.equal(await code.isVisible(),false);
  assert.equal(await sheet.getByRole('button',{name:'今すぐ株価を同期'}).count(),1);
- assert.equal(await sheet.locator('#recordTitle').inputValue(),'日記の下書き');
- assert.equal(await sheet.locator('#recordBody').inputValue(),'編集中');
+ assert.equal(await page.locator('#recordOverlay').isVisible(),false);
  assert.ok(calls>=1);
  await sheet.locator('.close-btn').click();
  await page.locator('#marketHistoryBtn').click();
  await page.getByRole('button',{name:'自動同期の設定'}).click();
  await page.locator('#marketHistoryOverlay').getByRole('textbox',{name:'本人専用の同期コード'}).waitFor();
+ await page.locator('#marketHistoryCloseBtn').click();
+ await page.locator('#showRecordsBtn').click();
+ await page.locator('button[data-date="2026-12-04"]').click();
+ await page.locator('#existingRecords .record-item').filter({hasText:'日記の下書き'}).click();
+ assert.equal(await page.locator('#recordReadBody').innerText(),'編集中');
 });
 
 test('release date sheet uses only the legacy RPC, including after retry',async t=>{
@@ -173,9 +189,7 @@ test('release date sheet uses only the legacy RPC, including after retry',async 
  const rpcPaths=new Set();
  page.on('request',r=>{const path=new URL(r.url()).pathname;if(path.includes('/rpc/'))rpcPaths.add(path)});
  await page.route('**/rpc/nagame_read_market_closes?*',r=>{reads++;return r.fulfill({json:rows})});
- await page.locator('#showRecordsBtn').click();
- await page.locator('button[data-date="'+date+'"]').click();
- const sheet=page.locator('#recordOverlay');
+ const sheet=await marketDay(page,date);
  await sheet.getByRole('button',{name:'自動同期を設定'}).click();
  await sheet.getByRole('textbox',{name:'本人専用の同期コード'}).fill('x'.repeat(43));
  const exact=text=>sheet.getByText(text,{exact:true}).waitFor();
@@ -220,9 +234,7 @@ async function recoverySheet(t,initialMode,{worker=false}={}){
   await page.evaluate(()=>navigator.serviceWorker.ready);
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  }
- await page.locator('#showRecordsBtn').click();
- await page.locator('button[data-date="'+recoveryDate+'"]').click();
- const sheet=page.locator('#recordOverlay');
+ const sheet=await marketDay(page,recoveryDate);
  await sheet.getByRole('button',{name:'自動同期を設定'}).click();
  await sheet.getByRole('textbox',{name:'本人専用の同期コード'}).fill('x'.repeat(43));
  return {page,sheet,sync:sheet.getByRole('button',{name:'今すぐ株価を同期'})};
@@ -240,7 +252,7 @@ test('concurrent daily sync and resume share one read',async t=>{
  const {page,sheet}=await recoverySheet(t,'hold');
  await page.waitForFunction(()=>!!mockMarket.release);
  await page.evaluate(()=>{
-  const button=[...document.querySelectorAll('#recordOverlay button')].find(el=>el.textContent==='今すぐ株価を同期');
+  const button=[...document.querySelectorAll('#marketDayOverlay button')].find(el=>el.textContent==='今すぐ株価を同期');
   button.click();button.click();window.dispatchEvent(new Event('pageshow'));
   mockMarket.mode='ok';mockMarket.release();
  });
@@ -293,3 +305,4 @@ test('changing the sync setting in another tab discards its predecessor’s dela
  assert.equal(await page.evaluate(()=>mockMarket.calls),2);
  assert.deepEqual(await page.evaluate(()=>window.MarketArchive.getAll()),[]);
 });
+
