@@ -1734,3 +1734,9 @@ body.record-composing .toast {
   overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;overflow-wrap:anywhere;
   font-size:18px;line-height:1.8;padding:10px 4px;border:0;border-radius:0;outline:none
 }
+
+/* The first and last fields can also reach the center of the visible form. */
+#tradeForm.field-centering::before,#tradeForm.field-centering::after {
+  content:"";display:block;flex:0 0 var(--trade-center-space,0px);width:100%;pointer-events:none;
+}
+#tradeForm.field-centering {overflow-anchor:none}

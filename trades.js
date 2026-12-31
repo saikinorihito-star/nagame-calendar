@@ -119,11 +119,79 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
   function message(text){
     error.textContent=text;error.classList.toggle('hidden',!text);
   }
+  const centerable='input:not([type="hidden"]),select';
+  let centeredField=null,centerFrame=0,blurTimer=0,settleTimer=0,pointerTimer=0;
+  let pointerActive=false;
+  function centerField(){
+    if(centerFrame)return;
+    centerFrame=requestAnimationFrame(()=>{
+      centerFrame=0;
+      if(!dialog.open||!centeredField||pointerActive||dialog.classList.contains('reason-open'))return;
+      const target=centeredField.type==='radio'?centeredField.closest('.trade-side'):centeredField;
+      if(!target||!target.getClientRects().length||form.clientHeight<1)return;
+      form.classList.add('field-centering');
+      form.style.setProperty('--trade-center-space',Math.ceil(form.clientHeight/2)+'px');
+      const box=form.getBoundingClientRect(),field=target.getBoundingClientRect();
+      form.scrollTop+=field.top+field.height/2-box.top-box.height/2;
+      form.scrollLeft=0;
+    });
+  }
+  function clearCenter(){
+    clearTimeout(blurTimer);clearTimeout(settleTimer);clearTimeout(pointerTimer);pointerActive=false;
+    // Remove the extra scroll space without jumping to another field.
+    const before=form.querySelector('#tradeDate').getBoundingClientRect().top;
+    centeredField=null;
+    form.classList.remove('field-centering');
+    form.style.removeProperty('--trade-center-space');
+    if(dialog.open&&!dialog.classList.contains('reason-open')){
+      const after=form.querySelector('#tradeDate').getBoundingClientRect().top;
+      form.scrollTop+=after-before;
+    }
+  }
+  // During a tap, wait until activation completes. Moving a radio or select
+  // between pointerdown and click can prevent its native action in WebKit.
+  dialog.addEventListener('pointerdown',()=>{
+    pointerActive=true;clearTimeout(pointerTimer);clearTimeout(settleTimer);
+  },true);
+  const finishPointer=()=>{
+    clearTimeout(pointerTimer);
+    pointerTimer=setTimeout(()=>{pointerActive=false;centerField();},120);
+  };
+  dialog.addEventListener('pointerup',finishPointer,true);
+  dialog.addEventListener('pointercancel',()=>{
+    pointerActive=false;clearTimeout(pointerTimer);clearTimeout(settleTimer);
+  },true);
+  dialog.addEventListener('click',()=>{
+    pointerActive=false;clearTimeout(pointerTimer);
+  },true);
+  function selectCenter(field){
+    if(!dialog.open||!field.matches(centerable)||dialog.classList.contains('reason-open'))return;
+    clearTimeout(blurTimer);
+    centeredField=field;
+    centerField();
+    // Safari can finish its automatic focus scroll after the first frame.
+    clearTimeout(settleTimer);
+    settleTimer=setTimeout(centerField,180);
+  }
+  form.addEventListener('focusin',e=>selectCenter(e.target));
+  form.addEventListener('click',e=>selectCenter(e.target));
+  form.addEventListener('focusout',e=>{
+    if(e.target!==centeredField)return;
+    clearTimeout(blurTimer);
+    blurTimer=setTimeout(()=>{
+      if(!pointerActive&&(!form.contains(document.activeElement)||!document.activeElement.matches(centerable)))clearCenter();
+    },180);
+  });
+  // Once the user scrolls or starts typing, avoid a pending focus adjustment.
+  form.addEventListener('touchmove',()=>clearTimeout(settleTimer),{passive:true});
+  form.addEventListener('input',()=>clearTimeout(settleTimer));
+  dialog.addEventListener('close',clearCenter);
   function resize(){
     if(!dialog.open)return;
     const v=window.visualViewport;
     dialog.style.height=Math.round(v?.height||innerHeight)+'px';
     dialog.style.top=Math.round(v?.offsetTop||0)+'px';
+    centerField();
   }
   window.visualViewport?.addEventListener('resize',resize);
   window.visualViewport?.addEventListener('scroll',resize);
@@ -132,6 +200,7 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
   let scrollBeforeReason=0;
   function expandReason(){
     if(!dialog.open||dialog.classList.contains('reason-open'))return;
+    clearCenter();
     scrollBeforeReason=form.scrollTop;
     dialog.classList.add('reason-open');
     heading.textContent='売買理由';
@@ -156,6 +225,7 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
   const mayDiscard=()=>!dirty||confirm('入力した変更を破棄しますか？');
   function open(date,t=null){
     if(dialog.open&&!mayDiscard())return;
+    clearCenter();
     current=t;form.reset();message('');dirty=false;
     el('tradeHeading').textContent=t?'売買を編集':'売買を記録';
     el('tradeDate').value=date;
