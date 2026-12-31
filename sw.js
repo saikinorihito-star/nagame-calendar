@@ -5,10 +5,10 @@ const CACHE='nagame-calendar-static-v37-device-sync';
 const ASSETS=['./calendar-sync-ui.mjs','./calendar-device-sync.mjs','./calendar-provision.mjs','./calendar-sync-data.mjs','./','./index.html','./styles.css?v=20261231-device-sync','./app.js?v=20261231-device-sync','./trades.js?v=20261231-device-sync','./data/symbols.json','./market.js?v=20261231-device-sync','./holidays.js?v=20261208-official-revision','./races.js?v=20261208-official-revision','./data/holidays.json','./data/races.json','./manifest.webmanifest','./icon-warm-192.png','./icon-warm-512.png'];
 const paths=new Set(ASSETS.map(asset=>new URL(asset,self.registration.scope).pathname));
 const JSON_PATHS=new Set(['./data/symbols.json','./data/holidays.json','./data/races.json'].map(asset=>new URL(asset,self.registration.scope).pathname));
-const REVALIDATE_PATHS=new Set(['./','./index.html','./holidays.js','./races.js','./manifest.webmanifest'].map(asset=>new URL(asset,self.registration.scope).pathname));
+const REVALIDATE_PATHS=new Set(['./calendar-device-sync.mjs','./','./index.html','./holidays.js','./races.js','./manifest.webmanifest'].map(asset=>new URL(asset,self.registration.scope).pathname));
 
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(path=>path==='./calendar-device-sync.mjs'?new Request(new URL(path,self.registration.scope),{cache:'reload'}):path))).then(()=>self.skipWaiting()));
 });
 self.addEventListener('activate',event=>{
   event.waitUntil(caches.keys().then(keys=>Promise.all(

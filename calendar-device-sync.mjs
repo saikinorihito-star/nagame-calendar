@@ -9,6 +9,10 @@ const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const digest=async s=>b64(await crypto.subtle.digest('SHA-256',enc.encode(s)));
 const aad=(channel,rev)=>enc.encode(JSON.stringify(['calendar-device-v1',channel,rev]));
 const limit=384*1024;
+function clearsRecords(previous,next){
+ const a=JSON.parse(previous),b=JSON.parse(next);
+ return Array.isArray(a.events)&&a.events.length>0&&b.events?.length===0;
+}
 export function connect({key,channel,relay,local,validate,empty,notify}){
  if(!channel||key.extractable||key.algorithm.name!=='AES-GCM'||key.algorithm.length!==256)throw Error('key');
  let busy=false,dirty=false,enabled=true;
@@ -46,7 +50,7 @@ export function connect({key,channel,relay,local,validate,empty,notify}){
    }
    if(rev>base.rev){
     if(current!==base.hash)return 'conflict';
-    if(empty(remote))return 'review';
+    if(empty(remote)||clearsRecords(original,remote))return 'review';
     const hash=await digest(remote);
     if(!unchanged())return 'changed';
     if(!local.canApply())return 'editing';
@@ -54,7 +58,7 @@ export function connect({key,channel,relay,local,validate,empty,notify}){
     if(local.read()!==remote)return 'local-unconfirmed';
     local.mark({rev,hash});return 'received';
    }
-   if(empty(original))return 'review';
+   if(empty(original)||clearsRecords(remote,original))return 'review';
   }
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const body=b64(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(channel,rev+1)},key,enc.encode(original)));
