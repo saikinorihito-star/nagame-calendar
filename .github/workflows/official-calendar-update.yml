@@ -54,6 +54,13 @@ jobs:
             git push
           fi
 
+      # 公開用の銘柄名だけを更新。取得できない時は同梱版を使う。
+      - name: 東証の上場銘柄一覧を更新
+        continue-on-error: true
+        run: |
+          python -m pip install 'openpyxl>=3.1,<4'
+          python scripts/update_symbols.py
+
       - name: GitHub Pagesを準備
         uses: actions/configure-pages@v5
 

@@ -1632,3 +1632,74 @@ body.record-composing .toast {
   top:calc(var(--record-viewport-top,0px) + env(safe-area-inset-top) + 60px);
   bottom:auto;
 }
+
+/* 株日記 */
+.view-switches {flex-wrap:wrap}
+.view-switches .view-segment:first-child {flex:1.16}
+@media(max-width:374px){
+  .view-switches .view-segment:first-child {flex-basis:100%}
+}
+#tradePanel {max-width:760px;margin:auto;padding:14px 16px}
+.trade-filters,.trade-fields,.trade-profit,.trade-stats,.trade-side {
+  display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0
+}
+#tradeQuery,.trade-breakdown {grid-column:1/-1}
+.trade-filters :is(input,select),#tradeForm :is(input:not([type=radio]),select,textarea) {
+  box-sizing:border-box;display:block;width:100%;min-width:0;min-height:46px;
+  border:1px solid #d9e0ed;border-radius:11px;padding:10px 11px;
+  color:var(--ink);font-family:inherit;font-size:16px;
+  font-weight:400;line-height:1.45;background:#fff
+}
+#tradeSummary {margin:16px 0;background:#eff4fc;border-radius:16px;padding:16px;color:#506484;font-size:13px}
+#tradeSummary strong {display:block;color:var(--primary);font-size:clamp(22px,6.7vw,32px);overflow-wrap:anywhere;letter-spacing:-.03em;margin:4px 0}
+#tradeSummary .trade-negative,.trade-negative {color:#af3b48}
+.trade-stats {border-top:1px solid #d6e0ef;margin-top:12px;padding-top:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.trade-stats b {display:block;color:#213451;font-size:16px;overflow-wrap:anywhere;margin-top:4px}
+.trade-breakdown {line-height:1.7}
+.trade-list-head,.trade-row-top,.trade-row-mid,.trade-editor header {display:flex;align-items:center;gap:8px;justify-content:space-between}
+.trade-list-head h2,.trade-editor h2 {font-size:18px;margin:0}
+.trade-list-head button:disabled {opacity:.5}
+.trade-row {display:block;width:100%;padding:16px 0;background:#fff;color:var(--ink);text-align:left;border:0;border-bottom:1px solid var(--line)}
+.trade-row-top {font-size:12px;color:#566681;justify-content:start;flex-wrap:wrap}
+.trade-row-top b {margin-left:auto;font-size:15px}
+.trade-buy,.trade-sell {font-weight:700;padding:3px 7px;border-radius:6px;background:#e9f0ff;color:#265097}
+.trade-sell {background:#faecdc;color:#944b06}
+.trade-row-mid {margin-top:8px;overflow-wrap:anywhere}
+.trade-row-mid span {font-size:14px;flex-shrink:0}
+.trade-preview {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap;margin-top:6px;line-height:1.6;font-size:14px;color:#54617b}
+.trade-empty {margin:26px 0;font-size:14px;color:#586883;line-height:1.7}
+#tradeMore {width:100%;margin-top:14px}
+#tradeDialog {
+  position:fixed;inset:0 0 auto;width:100%;height:100dvh;max-width:none;max-height:none;
+  padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px,env(safe-area-inset-left));
+  border:0;color:var(--ink);margin:0;overflow:hidden
+}
+#tradeDialog::backdrop {background:white}
+.trade-editor {height:100%;display:flex;flex-direction:column;max-width:720px;margin:auto}
+.trade-editor header {padding:7px 0;border-bottom:1px solid var(--line)}
+.trade-editor header button {flex:none;min-height:44px;font-size:15px;padding:8px 16px}
+#tradeForm {overflow-y:auto;overscroll-behavior:contain;padding:14px 4px 32px;display:flex;flex-direction:column;gap:16px;scroll-padding:14px}
+#tradeForm>* {flex-shrink:0}
+#tradeForm label {display:block;color:#485c7c;font-size:14px;font-weight:650;min-width:0}
+#tradeForm label input,#tradeForm textarea,.trade-profit {margin-top:6px}
+.trade-fields {grid-template-columns:minmax(100px,30%) minmax(0,1fr)}
+#tradeLookup {color:#647490;font-size:12px;margin-top:-10px}
+.trade-side {border:0;margin:0;padding:0}
+.trade-side label {position:relative}
+.trade-side input {position:absolute;inset:0;opacity:0;margin:0!important;cursor:pointer;width:100%;height:100%}
+.trade-side span {display:block;border-radius:10px;background:#eff2f8;text-align:center;line-height:44px;font-size:16px}
+.trade-side input:checked+span {background:#294b90;color:white}
+.trade-side input[value=sell]:checked+span {background:#a44e12}
+.trade-side input:focus-visible+span {outline:2px solid #86a7e4}
+.trade-profit {grid-template-columns:110px minmax(0,1fr)}
+#tradeForm #tradeReason {font-size:18px;line-height:1.75;min-height:170px;resize:vertical}
+#tradeForm #tradeDelete {min-height:44px}
+#tradeDayList {display:flex;gap:8px;overflow:auto}
+#tradeDayList button {white-space:nowrap;min-height:42px}
+#tradeDayList button[aria-pressed=true] {background:#e4ecfd;color:#294b90}
+#tradeError {padding:10px;font-size:14px;color:#a52b42;background:#fff1f4;overflow-wrap:anywhere}
+
+.trade-groups {margin-top:12px;border-top:1px solid #d6e0ef;padding-top:10px}
+.trade-groups summary {cursor:pointer;color:var(--primary);font-weight:700;padding:4px 0}
+.trade-group-row {display:flex;justify-content:space-between;gap:12px;padding:8px 0;overflow-wrap:anywhere}
+.trade-group-row b {flex-shrink:0}

@@ -182,6 +182,15 @@
   if(loadedRaw.size!==2)alert('読み込めない項目の上書きを停止しました。空の表示で入力せず、元のデータを残してください。');
   let screenMode='plans',recordView='calendar',editingRecordId=null,recordColor='blue';
   let lastRecordMonth=monthKey(TODAY());
+  const trades=window.createTradeDiary({dateKey,isRealDate,makeId,notify,refresh(){
+    if(recordView==='titles')trades.render();
+    else buildCalendar();
+  }});
+  function openForMode(key){
+    if(screenMode==='trades')trades.open(key);
+    else if(screenMode==='records')openRecordDay(key);
+    else openDay(key);
+  }
   const openTitleGroups=new Set();
   let selectedDate=dateKey(TODAY());
   let editingEventId=null,editingTemplateId=null,eventColor='blue',templateColor='blue';
@@ -231,14 +240,14 @@
     const rows=Math.ceil((startDay+nDays)/7);
     const monthItems=screenMode==='plans'
       ?state.events.filter(e=>e.date.startsWith(mk+'-'))
-      :records.filter(r=>r.date.startsWith(mk+'-'));
+      :screenMode==='trades'?trades.month(mk):records.filter(r=>r.date.startsWith(mk+'-'));
     const byDay=new Map();
     for(const item of monthItems){if(!byDay.has(item.date))byDay.set(item.date,[]);byDay.get(item.date).push(item);}
     for(const list of byDay.values())list.sort(screenMode==='plans'?eventSort:recordSort);
     const section=make('section','month-card');section.id='month-'+mk;section.dataset.month=mk;
     const top=make('div','month-top');const left=make('div');
     left.append(make('span','month-name',`${mo+1}月`),make('span','month-year',`${y}年`));
-    top.append(left,make('span','month-count',`${monthItems.length}件の${screenMode==='plans'?'予定':'記録'}`));section.append(top);
+    top.append(left,make('span','month-count',`${monthItems.length}件の${screenMode==='plans'?'予定':screenMode==='trades'?'売買':'日記'}`));section.append(top);
     const week=make('div','weekday-grid');for(const w of '日月火水木金土')week.append(make('div','weekday',w));section.append(week);
     const grid=make('div','day-grid');
     for(let idx=0;idx<rows*7;idx++){
@@ -248,11 +257,11 @@
       const classes=['day'];if(dayOfWeek===0)classes.push('is-sunday');if(dayOfWeek===6)classes.push('is-saturday');
       if(holiday)classes.push('is-holiday');if(key===dateKey(TODAY()))classes.push('today');
       const btn=make('button',classes.join(' '));btn.type='button';btn.dataset.date=key;
-      btn.setAttribute('aria-label',japaneseDate(key)+(holiday?` ${holiday}`:'')+(screenMode==='plans'?' 予定を入力':' 記録を書く'));
+      btn.setAttribute('aria-label',japaneseDate(key)+(holiday?` ${holiday}`:'')+(screenMode==='plans'?' 予定を入力':screenMode==='trades'?' 売買を記録':' 日記を書く'));
       btn.append(make('span','day-number',String(dayNum)));
       if(holiday)btn.append(make('span','holiday-label',holiday));
       const entries=byDay.get(key)||[];
-      if(screenMode==='records'){
+      if(screenMode!=='plans'){
         entries.slice(0,3).forEach(record=>{
           const pill=make('span','record-pill',record.title);
           pill.style.setProperty('--event-color',colorHex(record.color));btn.append(pill);
@@ -272,7 +281,7 @@
         const allCount=entries.length+races.length;
         if(allCount>3)btn.append(make('span','event-extra',`＋${allCount-3}件`));
       }
-      btn.addEventListener('click',()=>screenMode==='records'?openRecordDay(key):openDay(key));grid.append(btn);
+      btn.addEventListener('click',()=>openForMode(key));grid.append(btn);
     }
     section.append(grid);
     if(!Object.keys(HOLIDAYS).some(k=>k.startsWith(y+'-')))section.append(make('div','holiday-warning','この年の祝日データは未収録です'));
@@ -313,24 +322,27 @@
     return match?`${match[1]}-${String(Number(match[2])).padStart(2,'0')}`:monthKey(TODAY());
   }
   function applyView(mk=monthKey(TODAY())){
-    const list=screenMode==='records'&&recordView==='titles';
-    refs.recordViewSwitch.classList.toggle('hidden',screenMode!=='records');
+    const stock=screenMode==='trades',list=recordView==='titles';
+    refs.recordViewSwitch.classList.toggle('hidden',screenMode==='plans');
+    el('tradePanel').classList.toggle('hidden',!stock||!list);
+    el('titleViewBtn').textContent=stock?'履歴・分析':'タイトル別';
+    setChoice('showTradesBtn',stock);
     el('marketQuickLinks').classList.toggle('hidden',screenMode!=='records');
     refs.months.classList.toggle('hidden',list);
     el('scrollEnding').classList.toggle('hidden',list);
     el('startTip').classList.toggle('hidden',list);
-    refs.recordTitles.classList.toggle('hidden',!list);
+    refs.recordTitles.classList.toggle('hidden',!list||stock);
     const add=el('quickAddBtn');
-    add.setAttribute('aria-label',screenMode==='records'?'今日の記録を追加':'今日の予定を追加');
-    add.querySelector('.floating-add-label').textContent=screenMode==='records'?'今日に記録':'今日に追加';
+    add.setAttribute('aria-label',stock?'売買を記録':screenMode==='records'?'今日の記録を追加':'今日の予定を追加');
+    add.querySelector('.floating-add-label').textContent=stock?'売買を記録':screenMode==='records'?'今日に記録':'今日に追加';
     setChoice('showPlansBtn',screenMode==='plans');
     setChoice('showRecordsBtn',screenMode==='records');
     setChoice('calendarViewBtn',!list);
     setChoice('titleViewBtn',list);
     if(list){
-      refs.visibleMonth.textContent='記録・タイトル別';
+      refs.visibleMonth.textContent=stock?'株日記':'日記・タイトル別';
       el('todayBtn').classList.add('hidden');
-      renderRecordTitles();
+      if(stock)trades.render();else renderRecordTitles();
       refs.scroll.scrollTop=0;
     }else{
       el('todayBtn').classList.remove('hidden');
@@ -338,26 +350,28 @@
       scrollToMonth(mk,'instant');
       el('startTip').textContent=screenMode==='plans'
         ?'日付をタップすると予定を追加できます。月は上下にスクロールできます。'
-        :'日付をタップすると記録を書けます。タイトル別の一覧にも切り替えできます。';
+        :stock?'日付をタップして売買を記録・編集できます。':'日付をタップすると記録を書けます。タイトル別の一覧にも切り替えできます。';
     }
   }
   function switchMode(mode){
     if(mode===screenMode)return;
-    const mk=displayedMonth();
+    const mk=recordView==='titles'?lastRecordMonth:displayedMonth();
+    lastRecordMonth=mk;
     screenMode=mode;
-    if(mode==='plans')recordView='calendar';
+    recordView=mode==='trades'?'titles':'calendar';
     applyView(mk);
   }
   el('showPlansBtn').addEventListener('click',()=>switchMode('plans'));
+  el('showTradesBtn').addEventListener('click',()=>switchMode('trades'));
   el('showRecordsBtn').addEventListener('click',()=>switchMode('records'));
   el('calendarViewBtn').addEventListener('click',()=>{
-    if(screenMode==='records'){recordView='calendar';applyView(lastRecordMonth);}
+    if(screenMode!=='plans'&&recordView!=='calendar'){recordView='calendar';applyView(lastRecordMonth);}
   });
   el('titleViewBtn').addEventListener('click',()=>{
-    if(screenMode==='records'){lastRecordMonth=displayedMonth();recordView='titles';applyView();}
+    if(screenMode!=='plans'&&recordView!=='titles'){lastRecordMonth=displayedMonth();recordView='titles';applyView();}
   });
   function scrollToMonth(mk,behavior='smooth') {
-    if(screenMode==='records')lastRecordMonth=mk;
+    if(screenMode!=='plans')lastRecordMonth=mk;
     const targetDate=dateFromKey(mk+'-01');
     if(!el('month-'+mk)) {
       rangeStart=monthDate(targetDate,-INITIAL_MONTHS_BEFORE);
@@ -373,10 +387,11 @@
   }
   function handleScroll() {
     // タイトル別一覧のスクロールを月カレンダーの無限スクロール処理に渡さない。
-    if(screenMode==='records'&&recordView==='titles')return;
+    if(recordView==='titles')return;
     if(scrollFrame)return;
     scrollFrame=requestAnimationFrame(()=>{
       scrollFrame=0;
+      if(recordView==='titles')return;
       const sc=refs.scroll;
       if(sc.scrollTop<450)addMonths(6,'before');
       if(sc.scrollHeight-sc.clientHeight-sc.scrollTop<650)addMonths(6,'after');
@@ -386,12 +401,12 @@
         const bounds=node.getBoundingClientRect();
         if(bounds.bottom>visibleLine){current=node;break;}
       }
-      if(current){const [year,m]=current.dataset.month.split('-');refs.visibleMonth.textContent=`${year}年${Number(m)}月`;if(screenMode==='records')lastRecordMonth=current.dataset.month;}
+      if(current){const [year,m]=current.dataset.month.split('-');refs.visibleMonth.textContent=`${year}年${Number(m)}月`;if(screenMode!=='plans')lastRecordMonth=current.dataset.month;}
     });
   }
   refs.scroll.addEventListener('scroll',handleScroll,{passive:true});
   el('todayBtn').addEventListener('click',()=>scrollToMonth(monthKey(TODAY())));
-  el('quickAddBtn').addEventListener('click',()=>screenMode==='records'?openRecordDay(dateKey(TODAY())):openDay(dateKey(TODAY())));
+  el('quickAddBtn').addEventListener('click',()=>openForMode(dateKey(TODAY())));
 
   function setColorPalette(container,selected,onSelect) {
     container.replaceChildren();
@@ -841,12 +856,12 @@
 
   // Export and import are deliberately manual: no account, network sync or external access.
   el('exportBtn').addEventListener('click',()=>{
-    try{requireCurrent(STORAGE_KEY);requireCurrent(RECORDS_KEY);window.MarketArchive.requireCurrent();}
+    try{requireCurrent(STORAGE_KEY);requireCurrent(RECORDS_KEY);window.MarketArchive.requireCurrent();trades.requireCurrent();}
     catch{notify('現在の全データを確認できないため、バックアップを中止しました。再読み込みしてください。');return;}
     if(!window.MarketArchive){
       notify('終値履歴を読み込めないため、バックアップを中止しました');return;
     }
-    const payload={app:'nagame-calendar',version:3,exportedAt:new Date().toISOString(),events:state.events,templates:state.templates,records,
+    const payload={app:'nagame-calendar',version:4,trades:trades.all(),exportedAt:new Date().toISOString(),events:state.events,templates:state.templates,records,
       marketEntries:window.MarketArchive?.getAll()||[]};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'});
     const url=URL.createObjectURL(blob);const a=document.createElement('a');
@@ -859,8 +874,8 @@
     const file=e.target.files?.[0];if(!file)return;
     try{
       const v=JSON.parse(await file.text());
-      const hasRecords=v.version>=2,hasMarket=v.version>=3;
-      if(v.app!=='nagame-calendar'||![1,2,3].includes(v.version)||
+      const hasRecords=v.version>=2,hasMarket=v.version>=3,hasTrades=v.version>=4;
+      if(v.app!=='nagame-calendar'||![1,2,3,4].includes(v.version)||
         !Array.isArray(v.events)||!Array.isArray(v.templates)||
         (hasRecords&&!Array.isArray(v.records))||(hasMarket&&!Array.isArray(v.marketEntries)))throw Error('形式が異なります');
       if(v.events.length>50000||v.templates.length>200||
@@ -877,14 +892,16 @@
         if(!window.MarketArchive)throw Error('終値履歴機能が読み込まれていません');
         window.MarketArchive.validateAll(v.marketEntries);
       }
+      if(hasTrades){trades.validate(v.trades);trades.requireCurrent();}
       const restoredSummary='予定'+v.events.length+'件'+(hasRecords?'・記録'+v.records.length+'件':'')+
-        (hasMarket?'・終値履歴'+v.marketEntries.length+'日分':'');
+        (hasMarket?'・終値履歴'+v.marketEntries.length+'日分':'')+(hasTrades?'・株日記'+v.trades.length+'件':'');
       const preserved=hasMarket?'予定・記録・終値履歴を置き換えます。':
         hasRecords?'予定・記録を置き換え、終値履歴は保持します。':
         '予定のみ置き換え、記録と終値履歴は保持します。';
-      if(!confirm(restoredSummary+'を復元しますか？\n'+preserved))return;
+      if(!confirm(restoredSummary+'を復元しますか？\n'+preserved+(hasTrades?'株日記も置き換えます。':'株日記は保持します。')))return;
       const old=state,oldRecords=records;
       requireCurrent(STORAGE_KEY);if(hasRecords)requireCurrent(RECORDS_KEY);
+      const oldStateRaw=localStorage.getItem(STORAGE_KEY);
       const oldRecordRaw=localStorage.getItem(RECORDS_KEY);
       const oldMarket=hasMarket?window.MarketArchive.getAll():null;
       const imported={events:v.events.map(x=>({id:x.id,date:x.date,title:x.title.trim(),color:normalizeColor(x.color),time:x.time||''})),
@@ -898,7 +915,7 @@
           loadedRaw.set(key,original);
         }catch(err){console.error('バックアップ復元の巻き戻しに失敗',key,err);}
       };
-      // 3つの保存先を処理し、途中失敗時は以前の値へ巻き戻す。
+      // 各保存先を処理し、途中失敗時は以前の値へ巻き戻す。
       if(hasMarket){
         try{window.MarketArchive.replaceAll(v.marketEntries);}
         catch(err){notify('終値履歴を復元できません：'+err.message);return;}
@@ -923,6 +940,17 @@
         catch(err){console.error('終値履歴の巻き戻しに失敗',err);}
         return;
       }
+      if(hasTrades){
+        try{trades.replace(v.trades);}
+        catch(err){
+          state=old;records=oldRecords;
+          revertKey(STORAGE_KEY,oldStateRaw);
+          revertKey(RECORDS_KEY,oldRecordRaw);
+          try{window.MarketArchive.replaceAll(oldMarket);}
+          catch(rollbackError){console.error('終値履歴の巻き戻しに失敗',rollbackError);}
+          throw err;
+        }
+      }
       buildCalendar();renderTemplates();renderRecordTitles();hideOverlay(refs.settingsOverlay);
       applyView(monthKey(TODAY()));
       notify(restoredSummary+'を読み込みました');
@@ -941,7 +969,7 @@
   refs.jumpForm.addEventListener('submit',e=>{
     e.preventDefault();const mk=`${refs.jumpYear.value}-${String(refs.jumpMonth.value).padStart(2,'0')}`;
     hideOverlay(refs.jumpOverlay);
-    if(screenMode==='records'&&recordView==='titles'){recordView='calendar';applyView(mk);}
+    if(recordView==='titles'){recordView='calendar';applyView(mk);}
     else scrollToMonth(mk,'instant');
   });
   document.querySelectorAll('[data-close]').forEach(btn=>btn.addEventListener('click',()=>{
@@ -949,7 +977,7 @@
     if(type==='day')closeDay();else if(type==='record')closeRecordDay();else if(type==='settings')hideOverlay(refs.settingsOverlay);else if(type==='jump')hideOverlay(refs.jumpOverlay);
   }));
   document.addEventListener('keydown',e=>{
-    if(e.key!=='Escape'||e.isComposing||e.keyCode===229)return;
+    if(el('tradeDialog').open||e.key!=='Escape'||e.isComposing||e.keyCode===229)return;
     if(!refs.recordOverlay.classList.contains('hidden')){
       if(refs.recordOverlay.classList.contains('record-composing'))leaveRecordComposer();
       else closeRecordDay();

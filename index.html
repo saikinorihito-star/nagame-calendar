@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest?v=20261112-warm-icon">
   <link rel="apple-touch-icon" href="./icon-warm-192.png">
   <link rel="icon" href="./icon-warm-192.png">
-  <link rel="stylesheet" href="./styles.css?v=20261231-record-editor">
+  <link rel="stylesheet" href="./styles.css?v=20261231-trades1">
   <title>ながめるカレンダー</title>
 </head>
 <body>
@@ -35,9 +35,10 @@
       <nav class="view-switches" aria-label="カレンダー表示を切り替え">
         <div class="view-segment" role="group" aria-label="予定と記録">
           <button class="view-choice active" id="showPlansBtn" type="button" aria-pressed="true">予定</button>
-          <button class="view-choice" id="showRecordsBtn" type="button" aria-pressed="false">記録</button>
+          <button class="view-choice" id="showRecordsBtn" type="button" aria-pressed="false">日記</button>
+          <button class="view-choice" id="showTradesBtn" type="button" aria-pressed="false">株日記</button>
         </div>
-        <div class="view-segment hidden" id="recordViewSwitch" role="group" aria-label="記録の表示方法">
+        <div class="view-segment hidden" id="recordViewSwitch" role="group" aria-label="日記の表示方法">
           <button class="view-choice active" id="calendarViewBtn" type="button" aria-pressed="true">カレンダー</button>
           <button class="view-choice" id="titleViewBtn" type="button" aria-pressed="false">タイトル別</button>
         </div>
@@ -52,6 +53,17 @@
       <div class="tip" id="startTip">日付をタップすると予定を追加できます。月は上下にスクロールできます。</div>
       <div id="months" class="months"></div>
       <section id="recordTitles" class="record-titles hidden" aria-label="タイトル別の記録一覧"></section>
+      <section id="tradePanel" class="hidden" aria-label="売買の分析">
+        <div class="trade-filters">
+          <select id="tradePeriod" aria-label="集計期間"></select>
+          <select id="tradeSideFilter" aria-label="売買の絞り込み"><option value="">売買すべて</option><option value="buy">買い</option><option value="sell">売り</option></select>
+          <input id="tradeQuery" type="search" placeholder="銘柄コード・銘柄名・売買理由で検索" aria-label="銘柄コード・銘柄名・売買理由で検索">
+        </div>
+        <div id="tradeSummary" aria-live="polite"></div>
+        <div class="trade-list-head"><h2>売買履歴</h2><button type="button" id="tradeCSV" class="ghost-btn">CSV出力</button></div>
+        <div id="tradeRows"></div>
+        <button type="button" class="secondary-btn hidden" id="tradeMore">さらに表示</button>
+      </section>
       <div class="scroll-ending" id="scrollEnding">上下にスクロールすると月が続きます</div>
     </main>
     <button class="floating-add" id="quickAddBtn" type="button" aria-label="今日の予定を追加"><span>＋</span><span class="floating-add-label">今日に追加</span></button>
@@ -206,9 +218,9 @@
         <div id="templateList" class="template-list"></div>
         <form id="templateForm" class="template-form"><label class="small-label" for="templateTitle">登録ボタンを追加・編集</label><input id="templateTitle" class="text-input" maxlength="40" required placeholder="例：夜勤、ジム、休み"><div class="palette" id="templatePalette" role="group" aria-label="ボタンの色"></div><div class="form-actions"><button type="submit" class="save-btn" id="saveTemplateBtn">ボタンを追加</button><button type="button" class="ghost-btn hidden" id="cancelTemplateBtn">キャンセル</button></div></form>
         <div class="settings-divider"></div>
-        <h3>予定・記録・終値履歴のバックアップ</h3><p class="explain">予定と日記・記録は、この端末のブラウザ内に保存されます。機種変更やデータ削除に備え、定期的にバックアップを保存してください。</p>
+        <h3>予定・日記・株日記・終値履歴のバックアップ</h3><p class="explain">予定・日記・株日記は、この端末のブラウザ内に保存されます。機種変更やデータ削除に備え、定期的にバックアップを保存してください。</p>
         <div class="backup-actions"><button type="button" class="secondary-btn" id="exportBtn">バックアップを保存</button><button type="button" class="secondary-btn" id="importBtn">バックアップを読み込む</button><input class="hidden" id="importFile" type="file" accept=".json,application/json"></div>
-        <p class="notice">新形式のバックアップには、予定・記録・指数の終値履歴が含まれます。以前の形式を復元するときは、古い形式に含まれない記録・指数履歴を保持します。別のiPhoneへの自動同期はありません。</p>
+        <p class="notice">新形式のバックアップには、予定・日記・株日記・指数の終値履歴が含まれます。以前の形式を復元するときは、古い形式に含まれない日記・株日記・指数履歴を保持します。別のiPhoneへの自動同期はありません。</p>
         <div class="settings-divider"></div>
         <h3>カレンダーに表示する内容</h3>
         <p class="explain">自分で入力した予定とは別に、競馬の日程をグレードごとにON・OFFできます。</p>
@@ -224,16 +236,43 @@
         <button type="button" class="secondary-btn refresh-data" id="refreshDataBtn">今すぐ日程を確認</button>
         <p class="notice">通信できない場合は、保存済みの日程を使用します。未公表の日付は推測して表示しません。自動更新には付属のGitHub Actions設定が必要です。</p>
         <p class="notice">公式資料：<a href="https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html" target="_blank" rel="noopener">内閣府（祝日）</a>／<a href="https://www.jra.go.jp/datafile/seiseki/replay/2026/g1.html" target="_blank" rel="noopener">JRA（中央GⅠ）</a>／<a href="https://www.jra.go.jp/datafile/seiseki/replay/jyusyo.html" target="_blank" rel="noopener">JRA（全重賞）</a>／<a href="https://www.keiba.go.jp/dirtgraderace/2026/rating/prerating/index.html" target="_blank" rel="noopener">地方競馬（GⅠ・JpnⅠ）</a></p>
-        <div class="settings-footer">ながめるカレンダー　v3.3</div>
+        <div class="settings-footer">ながめるカレンダー　v3.4</div>
       </div>
     </section>
   </div>
 
   <div class="overlay hidden" id="jumpOverlay" role="presentation"><div class="shade" data-close="jump"></div><section class="sheet jump-sheet" role="dialog" aria-modal="true" aria-labelledby="jumpHeading"><div class="sheet-grab" aria-hidden="true"></div><div class="sheet-header"><h2 id="jumpHeading">年月へ移動</h2><button type="button" class="close-btn" data-close="jump" aria-label="閉じる">×</button></div><form id="jumpForm" class="jump-body"><div class="jump-fields"><label>年<select id="jumpYear" class="select-input"></select></label><label>月<select id="jumpMonth" class="select-input"></select></label></div><button type="submit" class="save-btn">この月に移動</button></form></section></div>
+  <dialog id="tradeDialog" aria-labelledby="tradeHeading">
+    <div class="trade-editor">
+      <header><button type="button" class="ghost-btn" id="tradeCancel" autofocus>戻る</button><h2 id="tradeHeading">売買を記録</h2><button class="save-btn" type="submit" form="tradeForm">保存</button></header>
+      <form id="tradeForm" autocomplete="off">
+        <div id="tradeDayList" class="hidden"></div>
+        <label>売買日<input type="date" id="tradeDate" required min="1900-01-01" max="9999-12-31"></label>
+        <div class="trade-fields">
+          <label>銘柄コード<input id="tradeCode" placeholder="7203" autocapitalize="characters" spellcheck="false" maxlength="12" required></label>
+          <label>銘柄名<input id="tradeName" maxlength="160" placeholder="コードから自動表示" required></label>
+        </div>
+        <div id="tradeLookup" role="status"></div>
+        <fieldset class="trade-side"><legend class="sr-only">売買区分</legend>
+          <label><input type="radio" name="side" value="buy" required><span>買い</span></label>
+          <label><input type="radio" name="side" value="sell"><span>売り</span></label>
+        </fieldset>
+        <label>売買金額（合計・円）<input id="tradeAmount" inputmode="numeric" maxlength="20" placeholder="例　250000" required></label>
+        <div><label for="tradeProfit">確定収支（円）</label>
+          <div class="trade-profit"><select id="tradeSign" aria-label="利益・損失"><option value="1">＋ 利益</option><option value="-1">− 損失</option></select>
+          <input id="tradeProfit" inputmode="numeric" maxlength="20" placeholder="未確定なら空欄"></div>
+        </div>
+        <label class="trade-reason">売買理由<textarea id="tradeReason" rows="5" maxlength="10000" placeholder="判断の根拠や、次回に活かしたいこと"></textarea></label>
+        <button type="button" class="delete-btn hidden" id="tradeDelete">この売買を削除</button>
+      </form>
+      <div id="tradeError" role="alert" class="hidden"></div>
+    </div>
+  </dialog>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"><span id="toastText"></span><button id="undoBtn" class="undo-btn hidden" type="button">取り消す</button></div>
   <script src="./holidays.js?v=20261208-official-revision"></script>
   <script src="./races.js?v=20261208-official-revision"></script>
-  <script src="./app.js?v=20261231-record-editor"></script>
+  <script src="./trades.js?v=20261231-trades1"></script>
+  <script src="./app.js?v=20261231-trades1"></script>
   <script src="./market.js?v=20261231-storage"></script>
 </body>
 </html>
