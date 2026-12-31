@@ -132,34 +132,54 @@
   const japaneseDate = k => { const d=dateFromKey(k); return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`; };
   const safeTrim = value => typeof value==='string' ? value.trim() : '';
 
+  // Only a completely decoded snapshot can become a write baseline.
+  const loadedRaw=new Map();
+  function requireCurrent(key){
+    if(!loadedRaw.has(key)||localStorage.getItem(key)!==loadedRaw.get(key))
+      throw Error('別画面の変更または読み込みエラーがあります。再読み込みしてください。');
+  }
+  function checkedWrite(key,value){
+    requireCurrent(key);
+    localStorage.setItem(key,value);
+    if(localStorage.getItem(key)!==value)throw Error('保存結果が一致しません');
+    loadedRaw.set(key,value);
+  }
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return {events:[],templates:DEFAULT_TEMPLATES.map(x=>({...x}))};
+      if(raw===null){loadedRaw.set(STORAGE_KEY,null);return {events:[],templates:DEFAULT_TEMPLATES.map(x=>({...x}))};}
       const v = JSON.parse(raw);
       if (!v || !Array.isArray(v.events) || !Array.isArray(v.templates)) throw new Error('Invalid data');
-      return {
+      const parsed={
         events:v.events.filter(e=>e && typeof e.id==='string' && isRealDate(e.date) && safeTrim(e.title)).map(e=>({id:e.id,date:e.date,title:safeTrim(e.title).slice(0,80),color:normalizeColor(e.color),time:/^([01]\d|2[0-3]):[0-5]\d$/.test(e.time||'') ? e.time : ''})),
         templates:v.templates.filter(t=>t && typeof t.id==='string' && safeTrim(t.title)).map(t=>({id:t.id,title:safeTrim(t.title).slice(0,40),color:normalizeColor(t.color)}))
       };
+      if(parsed.events.length!==v.events.length||parsed.templates.length!==v.templates.length||
+         v.events.some(e=>e.title.length>80)||v.templates.some(t=>t.title.length>40))throw Error('一部の予定を読み込めません');
+      loadedRaw.set(STORAGE_KEY,raw);
+      return parsed;
     } catch (err) { console.error('データの読込失敗',err); return {events:[],templates:DEFAULT_TEMPLATES.map(x=>({...x}))}; }
   }
   function loadRecords() {
     try {
       const raw=localStorage.getItem(RECORDS_KEY);
-      if(!raw)return [];
+      if(raw===null){loadedRaw.set(RECORDS_KEY,null);return [];}
       const data=JSON.parse(raw);
       if(!data||data.version!==1||!Array.isArray(data.records))throw Error('記録データの形式が異なります');
-      return data.records.filter(x=>x&&typeof x.id==='string'&&isRealDate(x.date)&&
+      const parsed=data.records.filter(x=>x&&typeof x.id==='string'&&isRealDate(x.date)&&
         safeTrim(x.title)&&typeof x.body==='string').map(x=>({
           id:x.id,date:x.date,title:safeTrim(x.title).slice(0,80),body:x.body.slice(0,10000),
           color:normalizeColor(x.color),createdAt:typeof x.createdAt==='string'?x.createdAt:'',
           updatedAt:typeof x.updatedAt==='string'?x.updatedAt:''
         }));
+      if(parsed.length!==data.records.length||data.records.some(r=>r.body.length>10000||r.title.length>80))throw Error('一部の記録を読み込めません');
+      loadedRaw.set(RECORDS_KEY,raw);
+      return parsed;
     }catch(err){console.error('記録の読み込みに失敗',err);return [];}
   }
   let state=loadState();
   let records=loadRecords();
+  if(loadedRaw.size!==2)alert('読み込めない項目の上書きを停止しました。空の表示で入力せず、元のデータを残してください。');
   let screenMode='plans',recordView='calendar',editingRecordId=null,recordColor='blue';
   let lastRecordMonth=monthKey(TODAY());
   const openTitleGroups=new Set();
@@ -173,12 +193,12 @@
   let undoIds=[],toastTimer=0,scrollFrame=0;
 
   function store() {
-    try {localStorage.setItem(STORAGE_KEY,JSON.stringify(state));return true;}
-    catch(err) {console.error('保存に失敗',err);notify('保存できません。端末の空き容量を確認してください');return false;}
+    try {checkedWrite(STORAGE_KEY,JSON.stringify(state));return true;}
+    catch(err) {console.error('保存に失敗',err);notify('保存できません。別画面の変更と空き容量を確認し、再読み込みしてください');return false;}
   }
   function saveRecords(){
-    try{localStorage.setItem(RECORDS_KEY,JSON.stringify({version:1,records}));return true;}
-    catch(err){console.error('記録を保存できません',err);notify('記録を保存できません。端末の空き容量を確認してください');return false;}
+    try{checkedWrite(RECORDS_KEY,JSON.stringify({version:1,records}));return true;}
+    catch(err){console.error('記録を保存できません',err);notify('記録を保存できません。別画面の変更と空き容量を確認し、再読み込みしてください');return false;}
   }
   function notify(message,ids=[]) {
     clearTimeout(toastTimer);undoIds=ids;
@@ -189,8 +209,8 @@
   }
   el('undoBtn').addEventListener('click',()=>{
     if (!undoIds.length)return;
-    const removed=new Set(undoIds);state.events=state.events.filter(e=>!removed.has(e.id));
-    store();refreshMonthSet([...new Set([...document.querySelectorAll('.month-card')].map(x=>x.dataset.month))]);
+    const beforeUndo=state.events,removed=new Set(undoIds);state.events=state.events.filter(e=>!removed.has(e.id));
+    if(!store()){state.events=beforeUndo;return;}refreshMonthSet([...new Set([...document.querySelectorAll('.month-card')].map(x=>x.dataset.month))]);
     refs.toast.classList.add('hidden');undoIds=[];
   });
   const eventSort = (a,b) => (a.time||'').localeCompare(b.time||'') || a.title.localeCompare(b.title,'ja');
@@ -824,6 +844,8 @@
 
   // Export and import are deliberately manual: no account, network sync or external access.
   el('exportBtn').addEventListener('click',()=>{
+    try{requireCurrent(STORAGE_KEY);requireCurrent(RECORDS_KEY);window.MarketArchive.requireCurrent();}
+    catch{notify('現在の全データを確認できないため、バックアップを中止しました。再読み込みしてください。');return;}
     if(!window.MarketArchive){
       notify('終値履歴を読み込めないため、バックアップを中止しました');return;
     }
@@ -833,7 +855,7 @@
     const url=URL.createObjectURL(blob);const a=document.createElement('a');
     a.href=url;a.download=`ながめるカレンダー-バックアップ-${dateKey(TODAY())}.json`;
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-    notify('バックアップファイルを保存しました');
+    notify('バックアップの保存先でファイルを確認してください');
   });
   el('importBtn').addEventListener('click',()=>el('importFile').click());
   el('importFile').addEventListener('change',async e=>{
@@ -865,15 +887,18 @@
         '予定のみ置き換え、記録と終値履歴は保持します。';
       if(!confirm(restoredSummary+'を復元しますか？\n'+preserved))return;
       const old=state,oldRecords=records;
-      const oldMainRaw=localStorage.getItem(STORAGE_KEY);
+      requireCurrent(STORAGE_KEY);if(hasRecords)requireCurrent(RECORDS_KEY);
       const oldRecordRaw=localStorage.getItem(RECORDS_KEY);
       const oldMarket=hasMarket?window.MarketArchive.getAll():null;
       const imported={events:v.events.map(x=>({id:x.id,date:x.date,title:x.title.trim(),color:normalizeColor(x.color),time:x.time||''})),
         templates:v.templates.map(x=>({id:x.id,title:x.title.trim(),color:normalizeColor(x.color)}))};
       const revertKey=(key,original)=>{
         try{
+          requireCurrent(key);
           if(original===null)localStorage.removeItem(key);
           else localStorage.setItem(key,original);
+          if(localStorage.getItem(key)!==original)throw Error();
+          loadedRaw.set(key,original);
         }catch(err){console.error('バックアップ復元の巻き戻しに失敗',key,err);}
       };
       // 3つの保存先を処理し、途中失敗時は以前の値へ巻き戻す。
@@ -895,7 +920,7 @@
       state=imported;
       if(!store()){
         state=old;records=oldRecords;
-        revertKey(STORAGE_KEY,oldMainRaw);
+        // A failed main write may reflect a newer value from another tab. Never overwrite it.
         if(hasRecords)revertKey(RECORDS_KEY,oldRecordRaw);
         if(hasMarket)try{window.MarketArchive.replaceAll(oldMarket);}
         catch(err){console.error('終値履歴の巻き戻しに失敗',err);}

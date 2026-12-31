@@ -41,24 +41,34 @@
     }
     return record;
   }
-  let loadError='';
+  let loadError='',marketRaw;
+  function requireCurrent(){
+    if(loadError||marketRaw===undefined||localStorage.getItem(STORAGE_KEY)!==marketRaw)
+      throw Error('終値履歴を確認できません。再読み込みしてください。');
+  }
   const records=new Map();
   try{
     const source=localStorage.getItem(STORAGE_KEY);
-    if(source){
+    if(source!==null){
       const parsed=JSON.parse(source);
       if(parsed.version!==1||!Array.isArray(parsed.entries))throw Error('終値データの形式が異なります');
       if(parsed.entries.length>10000)throw Error('終値データの件数が多すぎます');
       for(const row of parsed.entries){
         const valid=cleanRow(row);
+        if(records.has(valid.date))throw Error('終値の日付が重複しています');
         records.set(valid.date,valid);
       }
     }
+    marketRaw=source;
   }catch(err){loadError='保存済み終値データを読み取れません：'+err.message;console.error(err);}
   const snapshot=()=>[...records.values()].sort((a,b)=>a.date.localeCompare(b.date)).map(r=>({...r}));
   function persist(next){
     if(loadError)throw Error(loadError+'。バックアップを確認してください');
-    localStorage.setItem(STORAGE_KEY,JSON.stringify({version:1,entries:[...next.values()].sort((a,b)=>a.date.localeCompare(b.date))}));
+    const value=JSON.stringify({version:1,entries:[...next.values()].sort((a,b)=>a.date.localeCompare(b.date))});
+    requireCurrent();
+    localStorage.setItem(STORAGE_KEY,value);
+    if(localStorage.getItem(STORAGE_KEY)!==value)throw Error('終値の保存結果を確認できません');
+    marketRaw=value;
     records.clear();
     for(const [key,value] of next)records.set(key,value);
   }
@@ -402,7 +412,8 @@
   function mergeSyncRows(rawRows){
     if(loadError)throw Error(loadError);
     const rows=validateSyncRows(rawRows), skip=readSkipped();
-    const disk=localStorage.getItem(STORAGE_KEY);
+    requireCurrent();
+    const disk=marketRaw;
     let next=new Map(records);
     if(disk){
       const parsed=JSON.parse(disk);
@@ -606,5 +617,5 @@
   };
   window.addEventListener('pageshow',()=>{void syncMarket(true).finally(refreshDailyStatus);});
   window.addEventListener('focus',()=>{void resumeSync().finally(refreshDailyStatus);});
-  window.MarketArchive={showForDate:openMarketDate,getAll:snapshot,replaceAll,validateAll};
+  window.MarketArchive={requireCurrent,showForDate:openMarketDate,getAll:snapshot,replaceAll,validateAll};
 })();
