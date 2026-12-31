@@ -13,13 +13,48 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
   const byDate=(a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt);
   const limit=99999999999;
   const money=n=>Number.isSafeInteger(n)&&Math.abs(n)<=limit;
+  // 0.01円を単位に掛け算し、小数の誤差を避ける。
+  function total(price,shares){
+    const units=Math.round(price*100);
+    if(!Number.isFinite(price)||price<=0||units/100!==price||!money(shares)||shares<=0||
+       !Number.isSafeInteger(units*shares)||units*shares>limit*100)return null;
+    return units*shares/100;
+  }
+  function validAmount(t){
+    if(t.price===undefined&&t.shares===undefined)return money(t.amount)&&t.amount>0;
+    return typeof t.amount==='number'&&total(t.price,t.shares)===t.amount;
+  }
+  function pricing(){
+    const p=normalize(el('tradePrice').value),q=normalize(el('tradeShares').value);
+    if(!p&&!q&&current&&current.price===undefined)return {amount:current.amount};
+    if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(p)||Number(p.replaceAll(',',''))<=0)
+      throw Error('単価は0円より大きい金額を小数第2位までで入力してください。');
+    if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(q)||Number(q.replaceAll(',',''))<=0)
+      throw Error('株数は1株以上の整数で入力してください。');
+    const price=Number(p.replaceAll(',','')),shares=Number(q.replaceAll(',',''));
+    const amount=total(price,shares);
+    if(amount===null)throw Error('合計金額または株数が上限を超えています。');
+    return {price,shares,amount};
+  }
+  function updateTotal(){
+    const out=el('tradeTotal');
+    try{
+      const result=pricing();
+      out.value=yen(result.amount);
+      el('tradeLegacy').classList.toggle('hidden',result.price!==undefined);
+    }catch{
+      out.value='—';
+      el('tradeLegacy').classList.add('hidden');
+    }
+  }
+  for(const id of ['tradePrice','tradeShares'])el(id).addEventListener('input',updateTotal);
   function validate(list){
     const ids=new Set();
     if(!Array.isArray(list)||list.length>50000)throw Error('株日記の件数が不正です');
     for(const t of list){
       if(!t||typeof t.id!=='string'||!t.id||ids.has(t.id)||!isRealDate(t.date)||t.date<'1900-01-01'||
         !validCode(t.code)||typeof t.name!=='string'||!t.name.trim()||t.name.length>160||
-        !['buy','sell'].includes(t.side)||!money(t.amount)||t.amount<=0||
+        !['buy','sell'].includes(t.side)||!validAmount(t)||
         !(t.profit===null||money(t.profit))||typeof t.reason!=='string'||t.reason.length>10000||
         typeof t.createdAt!=='string'||typeof t.updatedAt!=='string')throw Error('株日記に不正なデータがあります');
       ids.add(t.id);
@@ -102,7 +137,9 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
     code.value=previousCode=t?.code||'';
     name.value=t?.name||'';manual=!!t;
     form.elements.side.value=t?.side||'';
-    el('tradeAmount').value=t?.amount??'';
+    el('tradePrice').value=t?.price??'';
+    el('tradeShares').value=t?.shares??'';
+    updateTotal();
     el('tradeSign').value=t?.profit<0?'-1':'1';
     el('tradeProfit').value=t?.profit==null?'':Math.abs(t.profit);
     el('tradeReason').value=t?.reason||'';
@@ -128,14 +165,13 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
     try{replace(next);}catch(e){message('保存できません。'+(e.name==='QuotaExceededError'?'端末の空き容量を確認してください。':e.message));return;}
     dialog.close();dirty=false;refresh();notify(text);
   }
-  function number(id,profit=false){
-    const s=normalize(el(id).value).replace(/−/g,'-');
-    if(!s&&profit)return null;
-    const digits=profit?s.replace(/^[+-]/,''):s;
+  function profitNumber(){
+    const s=normalize(el('tradeProfit').value).replace(/−/g,'-');
+    if(!s)return null;
+    const digits=s.replace(/^[+-]/,'');
     const value=Number(digits.replaceAll(',',''));
-    if(!/^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$/.test(digits)||!money(value)||(!profit&&value===0))
-      throw Error((profit?'収支':'金額')+'は'+(profit?'0':'1')+'〜99,999,999,999円の整数で入力してください。');
-    if(!profit)return value;
+    if(!/^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$/.test(digits)||!money(value))
+      throw Error('収支は0〜99,999,999,999円の整数で入力してください。');
     return value*(s.startsWith('-')?-1:s.startsWith('+')?1:Number(el('tradeSign').value));
   }
   el('tradeProfit').addEventListener('input',e=>{
@@ -153,7 +189,7 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
     if(!name.value.trim()){message('銘柄名を入力してください。');name.focus();return;}
     try{
       const t={id:current?.id||makeId(),date:el('tradeDate').value,code:c,name:name.value.trim(),
-        side:form.elements.side.value,amount:number('tradeAmount'),profit:number('tradeProfit',true),
+        side:form.elements.side.value,...pricing(),profit:profitNumber(),
         reason:el('tradeReason').value,createdAt:current?.createdAt||now,updatedAt:now};
       save(current?rows.map(r=>r===current?t:r):[...rows,t],current?'売買を更新しました':'売買を保存しました');
     }catch(err){message(err.message);}
@@ -179,6 +215,11 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
     if(period.selectedIndex<0)period.selectedIndex=0;
     analyze();
   }
+  function sumAmounts(list){
+    const units=list.reduce((sum,t)=>sum+BigInt(Math.round(t.amount*100)),0n);
+    const fraction=String(units%100n).padStart(2,'0').replace(/0+$/,'');
+    return (units/100n).toLocaleString('ja-JP')+(fraction?'.'+fraction:'')+'円';
+  }
   function analyze(){
     const q=normalize(query.value);
     filtered=rows.filter(t=>t.date.startsWith(period.value)&&(!filter.value||filter.value===t.side)&&
@@ -193,7 +234,7 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
     for(const s of ['buy','sell']){
       const list=filtered.filter(t=>t.side===s);
       const cell=node('div','',s==='buy'?'買い':'売り');
-      cell.append(node('b','',yen(list.reduce((total,t)=>total+t.amount,0))));
+      cell.append(node('b','',sumAmounts(list)));
       stats.append(cell);
     }
     stats.append(node('div','trade-breakdown',win+'勝 '+loss+'敗　引分 '+(closed.length-win-loss)+'件　未確定 '+(filtered.length-closed.length)+'件'));
@@ -231,6 +272,7 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
       const mid=node('span','trade-row-mid','');
       mid.append(node('strong','',t.name),node('span','',yen(t.amount)));
       b.append(top,mid);
+      if(t.price!==undefined)b.append(node('span','trade-unit',yen(t.price)+' × '+t.shares.toLocaleString('ja-JP')+'株'));
       if(t.reason)b.append(node('span','trade-preview',t.reason));
       b.onclick=()=>open(t.date,t);container.append(b);shown++;
     }
@@ -246,8 +288,8 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
       const s=/^[\s\u0000-\u001f]*[=+@-]/.test(v)?"'"+v:v;
       return '"'+s.replaceAll('"','""')+'"';
     };
-    const csv=['売買日,銘柄コード,銘柄名,売買区分,売買金額（円）,確定収支（円）,売買理由',
-      ...filtered.map(t=>[t.date,t.code,t.name,side(t),t.amount,t.profit,t.reason].map(quote).join(','))].join('\r\n');
+    const csv=['売買日,銘柄コード,銘柄名,売買区分,単価（円）,株数（株）,売買金額（円）,確定収支（円）,売買理由',
+      ...filtered.map(t=>[t.date,t.code,t.name,side(t),t.price??null,t.shares??null,t.amount,t.profit,t.reason].map(quote).join(','))].join('\r\n');
     const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
     const a=document.createElement('a');a.href=url;a.download='株日記-'+dateKey(new Date())+'.csv';
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);

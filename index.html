@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest?v=20261112-warm-icon">
   <link rel="apple-touch-icon" href="./icon-warm-192.png">
   <link rel="icon" href="./icon-warm-192.png">
-  <link rel="stylesheet" href="./styles.css?v=20261231-trades1">
+  <link rel="stylesheet" href="./styles.css?v=20261231-trades2">
   <title>ながめるカレンダー</title>
 </head>
 <body>
@@ -236,7 +236,7 @@
         <button type="button" class="secondary-btn refresh-data" id="refreshDataBtn">今すぐ日程を確認</button>
         <p class="notice">通信できない場合は、保存済みの日程を使用します。未公表の日付は推測して表示しません。自動更新には付属のGitHub Actions設定が必要です。</p>
         <p class="notice">公式資料：<a href="https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html" target="_blank" rel="noopener">内閣府（祝日）</a>／<a href="https://www.jra.go.jp/datafile/seiseki/replay/2026/g1.html" target="_blank" rel="noopener">JRA（中央GⅠ）</a>／<a href="https://www.jra.go.jp/datafile/seiseki/replay/jyusyo.html" target="_blank" rel="noopener">JRA（全重賞）</a>／<a href="https://www.keiba.go.jp/dirtgraderace/2026/rating/prerating/index.html" target="_blank" rel="noopener">地方競馬（GⅠ・JpnⅠ）</a></p>
-        <div class="settings-footer">ながめるカレンダー　v3.4</div>
+        <div class="settings-footer">ながめるカレンダー　v3.5</div>
       </div>
     </section>
   </div>
@@ -257,7 +257,14 @@
           <label><input type="radio" name="side" value="buy" required><span>買い</span></label>
           <label><input type="radio" name="side" value="sell"><span>売り</span></label>
         </fieldset>
-        <label>売買金額（合計・円）<input id="tradeAmount" inputmode="numeric" maxlength="20" placeholder="例　250000" required></label>
+        <div class="trade-pricing">
+          <div class="trade-filters">
+            <label>単価（円／株）<input id="tradePrice" inputmode="decimal" maxlength="20" placeholder="例　2,500"></label>
+            <label>株数（株）<input id="tradeShares" inputmode="numeric" maxlength="15" placeholder="例　100"></label>
+          </div>
+          <div class="trade-total">合計金額<output id="tradeTotal" for="tradePrice tradeShares">—</output></div>
+          <small id="tradeLegacy" class="hidden">以前の合計金額です。単価と株数を両方入力すると再計算します。</small>
+        </div>
         <div><label for="tradeProfit">確定収支（円）</label>
           <div class="trade-profit"><select id="tradeSign" aria-label="利益・損失"><option value="1">＋ 利益</option><option value="-1">− 損失</option></select>
           <input id="tradeProfit" inputmode="numeric" maxlength="20" placeholder="未確定なら空欄"></div>
@@ -271,8 +278,8 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"><span id="toastText"></span><button id="undoBtn" class="undo-btn hidden" type="button">取り消す</button></div>
   <script src="./holidays.js?v=20261208-official-revision"></script>
   <script src="./races.js?v=20261208-official-revision"></script>
-  <script src="./trades.js?v=20261231-trades1"></script>
-  <script src="./app.js?v=20261231-trades1"></script>
+  <script src="./trades.js?v=20261231-trades2"></script>
+  <script src="./app.js?v=20261231-trades2"></script>
   <script src="./market.js?v=20261231-storage"></script>
 </body>
 </html>

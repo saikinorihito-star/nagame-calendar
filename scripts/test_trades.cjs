@@ -14,13 +14,20 @@ await p.goto('http://127.0.0.1:8135');
 await p.evaluate(()=>{localStorage.setItem('nagame-calendar-records-v1',JSON.stringify({version:1,records:[{id:'old',title:'普通の日記',date:'2026-12-31',body:'本文',color:'blue'}]}))});
 await p.reload();await click('#showTradesBtn');await click('#quickAddBtn');
 await fill('#tradeDate','2026-12-31');await fill('#tradeCode','７２０３');await p.waitForFunction(()=>document.querySelector('#tradeName').value==='トヨタ自動車');
-await click('input[value=buy]');await fill('#tradeAmount','２５０，０００');await fill('#tradeReason','決算の見直し\nためし, "内容"');
+await click('input[value=buy]');await fill('#tradePrice','２，５００');await fill('#tradeShares','１００');
+assert.equal(await txt('#tradeTotal'),'250,000円');
+await fill('#tradePrice','１２３．４５');await fill('#tradeShares','3');
+assert.equal(await txt('#tradeTotal'),'370.35円');
+await fill('#tradeShares','0');assert.equal(await txt('#tradeTotal'),'—');
+await fill('#tradePrice','2500');await fill('#tradeShares','100');await fill('#tradeReason','決算の見直し\nためし, "内容"');
 
 await click(submit);assert.equal((await read())[0].profit,null);assert.equal((await read())[0].amount,250000);
+assert.equal((await read())[0].price,2500);assert.equal((await read())[0].shares,100);
+await l('.trade-row').first().click();assert.equal(await txt('#tradeTotal'),'250,000円');await click('#tradeCancel');
 console.log('new ok');
 async function save(date,c,profit,sign,reason){
  await click('#quickAddBtn');await fill('#tradeDate',date);await fill('#tradeCode',c);
- assert((await l('#tradeName').inputValue()).length>0);await click('input[value=sell]');await fill('#tradeAmount','370000');
+ assert((await l('#tradeName').inputValue()).length>0);await click('input[value=sell]');await fill('#tradePrice','3700');await fill('#tradeShares','100');
  await l('#tradeSign').selectOption(sign);await fill('#tradeProfit',profit);await fill('#tradeReason',reason);await click(submit);
 }
 await save('2026-12-31','7203','120000','1','利益確定');await save('2026-11-10','２８５ａ','35000','-1','損切り');await save('2025-03-07','5803','0','1','決算');
@@ -56,9 +63,17 @@ await restore({...backup,trades:[]});assert.equal((await read()).length,0);
 await click('#settingsBtn');await restore(backup);assert.equal((await read()).length,3);
 await click('#showRecordsBtn');assert.equal(await l('[data-date="2026-12-31"] .record-pill').first().textContent(),'普通の日記');
 console.log('backup ok');
-await click('#showTradesBtn');await click('#quickAddBtn');await fill('#tradeCode','999Z');await fill('#tradeName','手入力');await click('input[value=buy]');await fill('#tradeAmount','-1');await click(submit);assert(await l('#tradeError').isVisible());await fill('#tradeAmount','50000');
+await click('#settingsBtn');
+const legacy=structuredClone(backup);for(const t of legacy.trades){delete t.price;delete t.shares;}
+await restore(legacy);await click('#showTradesBtn');await l('.trade-row').first().click();
+assert(await l('#tradeLegacy').isVisible());assert.equal(await l('#tradePrice').inputValue(),'');
+const prev=await txt('#tradeTotal');await fill('#tradeReason','旧記録');await click(submit);
+await l('.trade-row').first().click();assert.equal(await txt('#tradeTotal'),prev);
+await fill('#tradePrice','100.1');await fill('#tradeShares','3');await click(submit);
+await p.reload();await click('#showTradesBtn');assert((await read()).some(r=>r.amount===300.3));
+await click('#showTradesBtn');await click('#quickAddBtn');await fill('#tradeCode','999Z');await fill('#tradeName','手入力');await click('input[value=buy]');await fill('#tradeShares','100');await fill('#tradePrice','-1');await click(submit);assert(await l('#tradeError').isVisible());await fill('#tradePrice','500');
 await p.evaluate(()=>localStorage.setItem('nagame-trades-v1','{"version":1,"trades":[]}'));
-await click(submit);assert(await l('#tradeError').isVisible());assert.equal((await read()).length,0);assert.equal(await l('#tradeAmount').inputValue(),'50000');
+await click(submit);assert(await l('#tradeError').isVisible());assert.equal((await read()).length,0);assert.equal(await l('#tradePrice').inputValue(),'500');
 for(const width of [320,393,1280]){
  await p.setViewportSize({width,height:340});await p.waitForTimeout(120);await l('#tradeReason').focus();
  await p.waitForTimeout(100);

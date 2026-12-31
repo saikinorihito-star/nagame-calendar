@@ -1703,3 +1703,8 @@ body.record-composing .toast {
 .trade-groups summary {cursor:pointer;color:var(--primary);font-weight:700;padding:4px 0}
 .trade-group-row {display:flex;justify-content:space-between;gap:12px;padding:8px 0;overflow-wrap:anywhere}
 .trade-group-row b {flex-shrink:0}
+
+.trade-total {display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;padding:12px;background:#eff4fc;border-radius:11px;color:#485c7c;font-size:14px;font-weight:650}
+#tradeTotal {font-size:20px;color:var(--primary);overflow-wrap:anywhere;min-width:0;text-align:right}
+#tradeLegacy {display:block;color:#586883;margin-top:6px;line-height:1.5}
+.trade-unit {display:block;color:#596b86;font-size:13px;margin-top:5px}
