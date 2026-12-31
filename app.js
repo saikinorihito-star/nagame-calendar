@@ -143,6 +143,7 @@
     localStorage.setItem(key,value);
     if(localStorage.getItem(key)!==value)throw Error('保存結果が一致しません');
     loadedRaw.set(key,value);
+    queueMicrotask(()=>window.dispatchEvent(new Event('calendar-personal-saved')));
   }
   // 既に端末にある重複は読み込み時にメモリ上で分離し、元データは次の保存まで維持。
   function checkIds(items,label,repair=false){
@@ -228,7 +229,7 @@
     refs.toastText.textContent=message;
     refs.undoBtn.classList.toggle('hidden',ids.length===0);
     refs.toast.classList.remove('hidden');
-    toastTimer=setTimeout(()=>{refs.toast.classList.add('hidden');undoIds=[];},5500);
+    toastTimer=setTimeout(()=>{refs.toast.classList.add('hidden');undoIds=[];window.dispatchEvent(new Event('calendar-editor-closed'));},5500);
   }
   el('undoBtn').addEventListener('click',()=>{
     if (!undoIds.length)return;
@@ -471,7 +472,7 @@
   function chooseEventColor(id) {eventColor=id;setColorPalette(refs.eventPalette,eventColor,chooseEventColor);}
   function chooseTemplateColor(id) {templateColor=id;setColorPalette(refs.templatePalette,templateColor,chooseTemplateColor);}
   function showOverlay(overlay){overlay.classList.remove('hidden');document.body.style.overflow='hidden';}
-  function hideOverlay(overlay){overlay.classList.add('hidden');document.body.style.overflow='';}
+  function hideOverlay(overlay){overlay.classList.add('hidden');document.body.style.overflow='';queueMicrotask(()=>window.dispatchEvent(new Event('calendar-editor-closed')));}
   function closeDay(){hideOverlay(refs.dayOverlay);editingEventId=null;}
   function resetEventForm(){
     editingEventId=null;refs.eventForm.reset();refs.eventTitle.value='';refs.useTime.checked=false;refs.eventTime.classList.add('hidden');
@@ -1050,6 +1051,53 @@
     else if(!refs.jumpOverlay.classList.contains('hidden'))hideOverlay(refs.jumpOverlay);
   });
 
+  // Calendar sync is optional. Each data category has its own revision; official closing prices use the existing path.
+  const calendarKeys={plans:STORAGE_KEY,diary:RECORDS_KEY,trades:'nagame-trades-v1'};
+  function syncCanApply(){
+    return refs.dayOverlay.classList.contains('hidden')&&refs.recordOverlay.classList.contains('hidden')&&
+      !el('tradeDialog').open&&refs.jumpOverlay.classList.contains('hidden')&&!undoIds.length&&
+      (refs.settingsOverlay.classList.contains('hidden')||(editingTemplateId===null&&!refs.templateTitle.value.trim()))&&
+      el('importFile').files.length===0;
+  }
+  function syncRead(stream){
+    const key=calendarKeys[stream];
+    if(!key)throw Error('stream');
+    if(stream==='trades')trades.requireCurrent();else requireCurrent(key);
+    const old=localStorage.getItem(key);
+    if(old!==null)return JSON.stringify(JSON.parse(old));
+    return JSON.stringify(stream==='plans'?{events:[],templates:DEFAULT_TEMPLATES}:stream==='diary'?{version:1,records:[]}:{version:1,trades:[]});
+  }
+  async function setupCalendarSync(){
+    const mod=await import('./calendar-sync-ui.mjs');
+    const data=await import('./calendar-sync-data.mjs');
+    const validate=(raw,stream)=>data.validateCalendar(raw,stream,{isRealDate,tradeValidate:trades.validate});
+    await mod.mountCalendarSync({
+      defaults:DEFAULT_TEMPLATES,read:syncRead,validate,canApply:syncCanApply,
+      apply(stream,raw){
+        validate(raw,stream);
+        if(!syncCanApply())throw Error('editing');
+        syncRead(stream);
+        const key=calendarKeys[stream],before=localStorage.getItem(key),parsed=JSON.parse(raw);
+        data.preserveBefore(localStorage,'nagame-calendar-sync-before-v1:'+stream,before);
+        if(localStorage.getItem(key)!==before)throw Error('changed');
+        if(stream==='trades')trades.replace(parsed.trades);
+        else{
+          checkedWrite(key,raw);
+          if(stream==='plans')state=parsed;else records=parsed.records;
+        }
+        if(syncRead(stream)!==raw)throw Error('readback');
+        const mk=recordView==='titles'?lastRecordMonth:displayedMonth();
+        buildCalendar();renderTemplates();renderRecordTitles();applyView(mk);
+      }
+    });
+  }
+  let calendarSyncMounted=false;
+  function ensureCalendarSync(){
+    if(calendarSyncMounted)return;calendarSyncMounted=true;
+    setupCalendarSync().catch(()=>{calendarSyncMounted=false;el('calendar-sync-status').textContent='同期機能を読み込めませんでした。';});
+  }
+  el('calendar-sync').addEventListener('toggle',()=>{if(el('calendar-sync').open)ensureCalendarSync();});
+  try{const flag=localStorage.getItem('nagame-calendar-auto-v1');if(flag&&flag!=='off')ensureCalendarSync();}catch{}
   buildCalendar();chooseEventColor('blue');chooseTemplateColor('blue');chooseRecordColor('blue');
   renderOfficialStatus();
   // 最初のカレンダー表示後に公式日程の通信を行い、初期描画と競合させない。
@@ -1068,3 +1116,4 @@
     },{once:true});
   }
 })();
+

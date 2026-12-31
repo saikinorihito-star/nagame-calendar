@@ -81,6 +81,7 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
     localStorage.setItem(key,text);
     if(localStorage.getItem(key)!==text)throw Error('株日記の保存を確認できません');
     raw=text;rows=list;
+    queueMicrotask(()=>window.dispatchEvent(new Event('calendar-personal-saved')));
   }
   const node=(tag,cls,text)=>{
     const n=document.createElement(tag);n.className=cls;n.textContent=text;return n;
@@ -443,6 +444,8 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
     const a=document.createElement('a');a.href=url;a.download='株日記-'+dateKey(new Date())+'.csv';
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   };
+  dialog.addEventListener('close',()=>window.dispatchEvent(new Event('calendar-editor-closed')));
   return {render,open,validate,replace,requireCurrent,all:()=>rows,
     month:mk=>rows.filter(t=>t.date.startsWith(mk+'-')).map(t=>({...t,title:side(t)[0]+t.code,color:t.side==='buy'?'blue':'orange'}))};
 };
+

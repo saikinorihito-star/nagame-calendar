@@ -11,9 +11,9 @@
   <link rel="manifest" href="./manifest.webmanifest?v=20261112-warm-icon">
   <link rel="apple-touch-icon" href="./icon-warm-192.png">
   <link rel="icon" href="./icon-warm-192.png">
-  <link rel="stylesheet" href="./styles.css?v=20261231-guard">
+  <link rel="stylesheet" href="./styles.css?v=20261231-device-sync">
   <title>ながめるカレンダー</title>
-</head>
+<style>#calendar-sync [hidden]{display:none!important}#calendar-sync{overflow-wrap:anywhere}#calendar-sync button{white-space:normal;max-width:100%;margin:5px 0}#calendar-sync details{margin-top:12px}</style></head>
 <body>
   <!-- iPhoneホーム画面アプリでiOSが自動描画する上端のぼかし対策。視覚的な表示や操作領域は増やさない。 -->
   <div class="ios-scroll-edge-guard" aria-hidden="true"></div>
@@ -235,7 +235,35 @@
         <div class="settings-divider"></div>
         <h3>予定・日記・株日記・終値履歴のバックアップ</h3><p class="explain">予定・日記・株日記は、この端末のブラウザ内に保存されます。機種変更やデータ削除に備え、定期的にバックアップを保存してください。</p>
         <div class="backup-actions"><button type="button" class="secondary-btn" id="exportBtn">バックアップを保存</button><button type="button" class="secondary-btn" id="importBtn">バックアップを読み込む</button><input class="hidden" id="importFile" type="file" accept=".json,application/json"></div>
-        <p class="notice">新形式のバックアップには、予定・日記・株日記・指数の終値履歴が含まれます。以前の形式を復元するときは、古い形式に含まれない日記・株日記・指数履歴を保持します。別のiPhoneへの自動同期はありません。</p>
+        <p class="notice">新形式のバックアップには、予定・日記・株日記・指数の終値履歴が含まれます。以前の形式を復元するときは、古い形式に含まれない日記・株日記・指数履歴を保持します。下の同期は任意です。バックアップは別に保存してください。</p>
+        <div class="settings-divider"></div>
+        <details id="calendar-sync"><summary><strong>iPhone・Macの暗号化同期（試用）</strong></summary>
+          <p class="explain">予定・日記・株日記を別々に暗号化して本人用のSupabaseに保存します。終値履歴・競馬日程・表示設定は従来のままです。両端末で変更すると停止します。まずバックアップを保存してください。</p>
+          <p id="calendar-sync-status" role="status">この画面では未設定です。</p>
+          <div id="calendar-sync-new">
+            <button type="button" class="secondary-btn" id="calendar-prepare">元の端末で登録IDを作る</button>
+            <details><summary>別の端末で受け取る</summary>
+              <p class="explain">登録ファイルを保存して元の端末に渡します。元の端末で作った招待ファイルをここで選びます。</p>
+              <button type="button" class="secondary-btn" id="calendar-card">登録ファイルを保存</button>
+              <p id="calendar-card-number"></p>
+              <button type="button" class="secondary-btn" id="calendar-join">招待ファイルを選ぶ</button>
+              <input type="file" id="calendar-invite-file" hidden accept=".json,application/json">
+            </details>
+          </div>
+          <div id="calendar-sync-known" hidden>
+            <p>登録ID <code id="calendar-sync-code" style="overflow-wrap:anywhere;user-select:all"></code></p>
+            <p id="calendar-approval" class="explain">登録IDだけを開発チャットに送ってください。承認後に同期を開始します。</p>
+            <button type="button" class="secondary-btn" id="calendar-sync-run">同期を開始</button>
+            <button type="button" class="secondary-btn" id="calendar-sync-stop" hidden>この画面で停止</button>
+            <details id="calendar-invite-section" hidden><summary>別の端末を追加</summary>
+              <p class="explain">相手の登録ファイルを選び、両画面の照合番号を確認します。ご自身の端末だけを追加してください。</p>
+              <button type="button" class="secondary-btn" id="calendar-pick-card">相手の登録ファイルを選ぶ</button>
+              <input type="file" id="calendar-card-file" hidden accept=".json,application/json">
+            </details>
+          </div>
+          <button type="button" class="secondary-btn" id="calendar-sync-backup">同期直前の控えを保存</button>
+          <p class="notice">暗号鍵を保存するため元のホーム画面とサイトデータを残してください。全件消去、暗号化された保存版の欠損や容量上限、編集中は同期が止まる場合があります。</p>
+        </details>
         <div class="settings-divider"></div>
         <h3>カレンダーに表示する内容</h3>
         <p class="explain">自分で入力した予定とは別に、競馬の日程をグレードごとにON・OFFできます。</p>
@@ -296,8 +324,9 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"><span id="toastText"></span><button id="undoBtn" class="undo-btn hidden" type="button">取り消す</button></div>
   <script src="./holidays.js?v=20261208-official-revision"></script>
   <script src="./races.js?v=20261208-official-revision"></script>
-  <script src="./trades.js?v=20261231-guard"></script>
-  <script src="./app.js?v=20261231-guard"></script>
-  <script src="./market.js?v=20261231-guard"></script>
+  <script src="./trades.js?v=20261231-device-sync"></script>
+  <script src="./app.js?v=20261231-device-sync"></script>
+  <script src="./market.js?v=20261231-device-sync"></script>
 </body>
 </html>
+

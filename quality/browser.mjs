@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve,sep,extname} from 'node:path';
 import {once} from 'node:events';
 
-const mimes={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json','.png':'image/png','.webmanifest':'application/manifest+json'};
+const mimes={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json','.png':'image/png','.webmanifest':'application/manifest+json'};
 export async function serve(directory){
  const root=resolve(directory);
  const server=createServer(async(req,res)=>{
@@ -32,3 +32,4 @@ export async function makePage(browser,url,{phone=true,fixedDate=true,serviceWor
  if(fixedDate)await page.clock.setFixedTime(new Date('2026-12-05T03:00:00Z'));
  return {context,page};
 }
+
