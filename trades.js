@@ -48,12 +48,15 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
     }
   }
   for(const id of ['tradePrice','tradeShares'])el(id).addEventListener('input',updateTotal);
+  const category=el('tradeCategory');
+  const categories=['決算','押し目買い','上放れ','材料・ニュース','業績・割安','配当・優待','利益確定','損切り','資金調整','その他'];
+  for(const label of categories)category.add(new Option(label,label));
   function validate(list){
     const ids=new Set();
     if(!Array.isArray(list)||list.length>50000)throw Error('株日記の件数が不正です');
     for(const t of list){
       if(!t||typeof t.id!=='string'||!t.id||ids.has(t.id)||!isRealDate(t.date)||t.date<'1900-01-01'||
-        !validCode(t.code)||typeof t.name!=='string'||!t.name.trim()||t.name.length>160||
+        (t.category!==undefined&&t.category!==''&&!categories.includes(t.category))||!validCode(t.code)||typeof t.name!=='string'||!t.name.trim()||t.name.length>160||
         !['buy','sell'].includes(t.side)||!validAmount(t)||
         !(t.profit===null||money(t.profit))||typeof t.reason!=='string'||t.reason.length>10000||
         typeof t.createdAt!=='string'||typeof t.updatedAt!=='string')throw Error('株日記に不正なデータがあります');
@@ -237,6 +240,7 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
     updateTotal();
     el('tradeSign').value=t?.profit<0?'-1':'1';
     el('tradeProfit').value=t?.profit==null?'':Math.abs(t.profit);
+    category.value=t?.category||'';
     el('tradeReason').value=t?.reason||'';
     el('tradeDelete').classList.toggle('hidden',!t);
     const day=el('tradeDayList'),same=rows.filter(x=>x.date===date).sort(byDate);
@@ -286,7 +290,7 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
     try{
       const t={id:current?.id||makeId(),date:el('tradeDate').value,code:c,name:name.value.trim(),
         side:form.elements.side.value,...pricing(),profit:profitNumber(),
-        reason:el('tradeReason').value,createdAt:current?.createdAt||now,updatedAt:now};
+        category:category.value,reason:el('tradeReason').value,createdAt:current?.createdAt||now,updatedAt:now};
       save(current?rows.map(r=>r===current?t:r):[...rows,t],current?'売買を更新しました':'売買を保存しました');
     }catch(err){message(err.message);}
   };
@@ -316,15 +320,63 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
     const fraction=String(units%100n).padStart(2,'0').replace(/0+$/,'');
     return (units/100n).toLocaleString('ja-JP')+(fraction?'.'+fraction:'')+'円';
   }
+  const rate=(w,l)=>w+l?(100*w/(w+l)).toFixed(1)+'%':'—';
+  const selections=new Map();
+  function groupTrades(list,keyFor){
+    const groups=new Map();
+    for(const t of list){
+      const key=keyFor(t);
+      if(!groups.has(key))groups.set(key,{key,name:t.name,total:0,w:0,l:0,n:0,pending:0});
+      const g=groups.get(key);
+      if(t.profit===null){g.pending++;continue;}
+      g.n++;g.total+=t.profit;
+      if(t.profit>0)g.w++;else if(t.profit<0)g.l++;
+    }
+    return [...groups.values()];
+  }
+  function breakdown(box,label,modes,getRows,chart=false,rank=false){
+    const section=node('details','trade-groups','');
+    section.append(node('summary','',label));
+    const state=selections.get(label)||{mode:0,open:false};
+    selections.set(label,state);
+    section.open=state.open;
+    section.ontoggle=()=>{if(section.isConnected)state.open=section.open;};
+    const tabs=node('div','analysis-tabs',''),body=node('div','analysis-body','');
+    function paint(){
+      for(const [i,btn] of [...tabs.children].entries())btn.setAttribute('aria-pressed',String(i===state.mode));
+      const data=getRows(state.mode);
+      body.replaceChildren();
+      if(!data.length)body.append(node('p','',chart?'確定収支がありません。':'該当する銘柄がありません。'));
+      const peak=data.reduce((m,g)=>Math.max(m,Math.abs(g.total)),1);
+      for(const [i,g] of data.entries()){
+        const row=node('div','analysis-row','');
+        const title=rank?(i+1)+'位　'+g.key+' '+g.name:g.key;
+        row.append(node('span','',title),node('b',g.total<0?'trade-negative':g.total>0?'trade-positive':'',g.n?signed(g.total):'未確定'));
+        if(chart){
+          const track=node('div','analysis-track',''),bar=node('div','','');
+          bar.style.width=Math.abs(g.total)/peak*50+'%';
+          bar.className=g.total<0?'down':'up';
+          track.append(bar);row.append(track);
+        }else row.append(node('small','',g.w+'勝 '+g.l+'敗 '+(g.n-g.w-g.l)+'分　勝率 '+rate(g.w,g.l)+(g.pending?'　未確定 '+g.pending+'件':'')));
+        body.append(row);
+      }
+    }
+    modes.forEach((mode,i)=>{
+      const btn=node('button','',mode);btn.type='button';
+      btn.onclick=()=>{state.mode=i;paint();};tabs.append(btn);
+    });
+    if(modes.length)section.append(tabs);
+    section.append(body);box.append(section);paint();
+  }
   function analyze(){
     const q=normalize(query.value);
     filtered=rows.filter(t=>t.date.startsWith(period.value)&&(!filter.value||filter.value===t.side)&&
-      (validCode(q)?t.code===q:!q||[t.code,t.name,t.reason].some(s=>normalize(s).includes(q)))).sort(byDate);
+      (validCode(q)?t.code===q:!q||[t.code,t.name,t.reason,t.category||'未分類'].some(s=>normalize(s).includes(q)))).sort(byDate);
     const closed=filtered.filter(t=>t.profit!==null);
     const sum=closed.reduce((s,t)=>s+t.profit,0);
     const win=closed.filter(t=>t.profit>0).length,loss=closed.filter(t=>t.profit<0).length;
     const box=el('tradeSummary');
-    box.replaceChildren(node('span','','確定収支'),node('strong',sum<0?'trade-negative':'',closed.length?signed(sum):'—'),
+    box.replaceChildren(node('span','','確定収支'),node('strong',sum<0?'trade-negative':sum>0?'trade-positive':'',closed.length?signed(sum):'—'),
       node('span','trade-count',filtered.length+'件中 '+closed.length+'件が確定'));
     const stats=node('div','trade-stats','');
     for(const s of ['buy','sell']){
@@ -335,23 +387,19 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
     }
     stats.append(node('div','trade-breakdown',win+'勝 '+loss+'敗　引分 '+(closed.length-win-loss)+'件　未確定 '+(filtered.length-closed.length)+'件'));
     box.append(stats);
-    const groups=new Map();
-    for(const t of filtered){
-      if(!groups.has(t.code))groups.set(t.code,{name:t.name,count:0,settled:0,total:0});
-      const group=groups.get(t.code);
-      group.count++;
-      if(t.profit!==null){group.settled++;group.total+=t.profit;}
+    const avg=positive=>{
+      const list=closed.filter(t=>positive?t.profit>0:t.profit<0);
+      return list.length?signed((positive?1:-1)*Math.round(list.reduce((v,t)=>v+Math.abs(t.profit),0)/list.length)): '—';
+    };
+    for(const [label,value] of [['勝率',rate(win,loss)],['平均利益',avg(true)],['平均損失',avg(false)]]){
+      const cell=node('div',label==='勝率'?'trade-breakdown':'',label);
+      cell.append(node('b',value.startsWith('＋')?'trade-positive':value.startsWith('-')?'trade-negative':'',value));stats.append(cell);
     }
-    if(groups.size>1){
-      const details=node('details','trade-groups','');
-      details.append(node('summary','','銘柄別の収支（'+groups.size+'銘柄）'));
-      for(const [c,g] of groups){
-        const b=node('div','trade-group-row','');
-        b.append(node('span','',c+' '+g.name+'（'+g.count+'件）'),
-          node('b',g.total<0?'trade-negative':'',g.settled?signed(g.total):'未確定'));
-        details.append(b);
-      }
-      box.append(details);
+    stats.append(node('small','trade-breakdown','勝率は勝ち数 ÷ 勝敗がついた件数。平均は利益・損失ごとに円単位で四捨五入。'));
+    if(filtered.length){
+      breakdown(box,'収支グラフ',['月別','年別'],mode=>groupTrades(closed,t=>t.date.slice(0,mode?4:7)).sort((a,b)=>b.key.localeCompare(a.key)),true);
+      breakdown(box,'売買理由別の成績',[],()=>groupTrades(filtered,t=>t.category||'未分類').sort((a,b)=>b.total-a.total));
+      breakdown(box,'銘柄別ランキング',['利益','損失','全銘柄'],mode=>groupTrades(filtered,t=>t.code).filter(g=>mode===2||(mode===0?g.total>0:g.total<0)).sort((a,b)=>mode===1?a.total-b.total:b.total-a.total),false,true);
     }
     el('tradeCSV').disabled=!filtered.length;
     const container=el('tradeRows');container.replaceChildren();shown=0;
@@ -364,11 +412,12 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
       const b=node('button','trade-row','');b.type='button';
       const top=node('span','trade-row-top','');
       top.append(node('span','trade-'+t.side,side(t)),node('span','',t.date.replaceAll('-','/')),
-        node('span','',t.code),node('b',t.profit<0?'trade-negative':'',signed(t.profit)));
+        node('span','',t.code),node('b',t.profit<0?'trade-negative':t.profit>0?'trade-positive':'',signed(t.profit)));
       const mid=node('span','trade-row-mid','');
       mid.append(node('strong','',t.name),node('span','',yen(t.amount)));
       b.append(top,mid);
       if(t.price!==undefined)b.append(node('span','trade-unit',yen(t.price)+' × '+t.shares.toLocaleString('ja-JP')+'株'));
+      if(t.category)b.append(node('span','trade-unit',t.category));
       if(t.reason)b.append(node('span','trade-preview',t.reason));
       b.onclick=e=>{
         open(t.date,t);
@@ -388,8 +437,8 @@ window.createTradeDiary=function({dateKey,isRealDate,makeId,notify,refresh}){
       const s=/^[\s\u0000-\u001f]*[=+@-]/.test(v)?"'"+v:v;
       return '"'+s.replaceAll('"','""')+'"';
     };
-    const csv=['売買日,銘柄コード,銘柄名,売買区分,単価（円）,株数（株）,売買金額（円）,確定収支（円）,売買理由',
-      ...filtered.map(t=>[t.date,t.code,t.name,side(t),t.price??null,t.shares??null,t.amount,t.profit,t.reason].map(quote).join(','))].join('\r\n');
+    const csv=['売買日,銘柄コード,銘柄名,売買区分,単価（円）,株数（株）,売買金額（円）,確定収支（円）,売買理由,分類',
+      ...filtered.map(t=>[t.date,t.code,t.name,side(t),t.price??null,t.shares??null,t.amount,t.profit,t.reason,t.category||'未分類'].map(quote).join(','))].join('\r\n');
     const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
     const a=document.createElement('a');a.href=url;a.download='株日記-'+dateKey(new Date())+'.csv';
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);

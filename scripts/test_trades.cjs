@@ -38,7 +38,7 @@ await click('#quickAddBtn');
 // Mimic the visible height when a software keyboard is shown.
 for(const width of [320,393,402,1280]){
  await p.setViewportSize({width,height:340});
- for(const selector of ['#tradeDate','#tradeCode','#tradeName','input[value=buy]','#tradePrice','#tradeShares','#tradeSign','#tradeProfit']){
+ for(const selector of ['#tradeDate','#tradeCode','#tradeName','input[value=buy]','#tradePrice','#tradeShares','#tradeSign','#tradeProfit','#tradeCategory']){
    await l(selector).focus();
    await p.waitForTimeout(260);
    const rect=await l(selector).boundingBox(),box=await l('#tradeForm').boundingBox();
@@ -86,12 +86,32 @@ console.log('new ok');
 async function save(date,c,profit,sign,reason){
  await click('#quickAddBtn');await fill('#tradeDate',date);await fill('#tradeCode',c);
  assert((await l('#tradeName').inputValue()).length>0);await click('input[value=sell]');assert(await l('input[value=sell]').isChecked());await fill('#tradePrice','3700');await fill('#tradeShares','100');
- await l('#tradeSign').selectOption(sign);await fill('#tradeProfit',profit);await fill('#tradeReason',reason);await click(submit);
+ await l('#tradeSign').selectOption(sign);await fill('#tradeProfit',profit);await l('#tradeCategory').selectOption('決算');await fill('#tradeReason',reason);await click(submit);
 }
 await save('2026-12-31','7203','120000','1','利益確定');await save('2026-11-10','２８５ａ','35000','-1','損切り');await save('2025-03-07','5803','0','1','決算');
 assert.equal((await read()).length,4);assert.equal((await read())[2].code,'285A');assert.equal((await read())[2].profit,-35000);
 assert((await txt('#tradeSummary')).includes('85,000円'));assert((await txt('#tradeSummary')).includes('引分 1件'));
-assert.equal(await l('.trade-group-row').count(),3);
+assert((await txt('#tradeSummary')).includes('50.0%'));
+assert((await txt('#tradeSummary')).includes('＋120,000円'));
+assert((await txt('#tradeSummary')).includes('-35,000円'));
+assert(!await l('#calendarViewBtn').isVisible());
+const groups=l('.trade-groups');
+await groups.nth(0).locator('summary').click();
+assert.equal(await l('.analysis-track').count(),3);
+await groups.nth(0).locator('button').nth(1).click();
+assert.equal(await l('.analysis-track').count(),2);
+assert((await groups.nth(0).innerText()).includes('＋85,000円'));
+await groups.nth(1).locator('summary').click();
+assert((await groups.nth(1).innerText()).includes('決算'));
+assert((await groups.nth(1).innerText()).includes('＋85,000円'));
+await groups.nth(2).locator('summary').click();
+assert((await groups.nth(2).innerText()).includes('7203'));
+await groups.nth(2).locator('button').nth(1).click();
+assert((await groups.nth(2).innerText()).includes('285A'));
+await groups.nth(2).locator('button').nth(2).click();
+assert.equal(await groups.nth(2).locator('.analysis-row').count(),3);
+for(const g of await groups.all())await g.locator('summary').click();
+console.log('analytics pass');
 
 await l('#tradePeriod').selectOption('2026-12');assert.equal(await l('.trade-row').count(),2);await l('#tradeSideFilter').selectOption('sell');assert.equal(await l('.trade-row').count(),1);
 await l('#tradePeriod').selectOption('');await l('#tradeSideFilter').selectOption('');await fill('#tradeQuery','損切り');assert.equal(await l('.trade-row').count(),1);
@@ -112,8 +132,7 @@ for(const width of [320,393,402,1280]){
 }
 await p.setViewportSize({width:393,height:852});
 await click('[data-date="2026-12-31"]');assert.equal(await txt('#tradeHeading'),'売買を編集');await click('#tradeCancel');
-await click('#calendarViewBtn');
-assert.equal(await l('[data-date="2026-12-31"] .record-pill').count(),2);
+assert((await txt('[data-date="2026-12-31"]')).includes('買1 売1'));
 await click('[data-date="2026-12-31"]');assert.equal(await l('#tradeDayList button').count(),3);
 await l('#tradeDayList button').nth(1).click();await fill('#tradeReason','更新');await click(submit);assert.equal((await read()).length,4);
 await click('#titleViewBtn');await l('.trade-row').first().click();await click('#tradeDelete');assert.equal((await read()).length,3);

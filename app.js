@@ -281,6 +281,8 @@
         if(entries.length){
           const {total,confirmed,pending}=summarizeProfit(entries);
           if(confirmed)btn.append(make('span','profit-day-value '+profitClass(total),profitText(total)));
+          const buys=entries.filter(t=>t.side==='buy').length;
+          btn.append(make('span','profit-day-count',[buys?'買'+buys:'',entries.length>buys?'売'+(entries.length-buys):''].filter(Boolean).join(' ')));
           if(pending)btn.append(make('span','profit-day-pending',confirmed?'一部未確定':'未確定'));
           btn.setAttribute('aria-label',japaneseDate(key)+' '+(confirmed?'確定収支 '+profitText(total)+'円':'確定収支なし')+(pending?' 未確定 '+pending+'件':'')+' 売買'+entries.length+'件');
         }
@@ -353,6 +355,7 @@
     el('titleViewBtn').textContent=stock?'履歴・分析':'タイトル別';
     setChoice('showTradesBtn',stock);
     el('marketQuickLinks').classList.toggle('hidden',!stock);
+    el('calendarViewBtn').classList.toggle('hidden',stock);
     el('profitViewBtn').classList.toggle('hidden',!stock);
     refs.recordViewSwitch.classList.toggle('stock-view-switch',stock);
     refs.months.classList.toggle('hidden',list);
@@ -393,7 +396,7 @@
   el('showTradesBtn').addEventListener('click',()=>switchMode('trades'));
   el('showRecordsBtn').addEventListener('click',()=>switchMode('records'));
   el('calendarViewBtn').addEventListener('click',()=>{
-    if(screenMode!=='plans'&&recordView!=='calendar'){const mk=recordView==='titles'?lastRecordMonth:displayedMonth();recordView='calendar';applyView(mk);}
+    if(screenMode==='records'&&recordView!=='calendar'){const mk=recordView==='titles'?lastRecordMonth:displayedMonth();recordView='calendar';applyView(mk);}
   });
   el('profitViewBtn').addEventListener('click',()=>{
     if(screenMode==='trades'&&recordView!=='profit'){
@@ -1002,7 +1005,7 @@
   refs.jumpForm.addEventListener('submit',e=>{
     e.preventDefault();const mk=`${refs.jumpYear.value}-${String(refs.jumpMonth.value).padStart(2,'0')}`;
     hideOverlay(refs.jumpOverlay);
-    if(recordView==='titles'){recordView='calendar';applyView(mk);}
+    if(recordView==='titles'){recordView=screenMode==='trades'?'profit':'calendar';applyView(mk);}
     else scrollToMonth(mk,'instant');
   });
   document.querySelectorAll('[data-close]').forEach(btn=>btn.addEventListener('click',()=>{
