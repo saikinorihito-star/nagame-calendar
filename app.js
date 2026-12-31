@@ -144,6 +144,17 @@
     if(localStorage.getItem(key)!==value)throw Error('保存結果が一致しません');
     loadedRaw.set(key,value);
   }
+  // 既に端末にある重複は読み込み時にメモリ上で分離し、元データは次の保存まで維持。
+  function checkIds(items,label,repair=false){
+    const used=new Set();
+    for(const item of items){
+      if(!item.id.trim()||used.has(item.id)){
+        if(!repair)throw Error(label+'のIDが空欄または重複しています。復元を中止しました');
+        do{item.id=makeId();}while(used.has(item.id));
+      }
+      used.add(item.id);
+    }
+  }
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -156,6 +167,8 @@
       };
       if(parsed.events.length!==v.events.length||parsed.templates.length!==v.templates.length||
          v.events.some(e=>e.title.length>80)||v.templates.some(t=>t.title.length>40))throw Error('一部の予定を読み込めません');
+      checkIds(parsed.events,'予定',true);
+      checkIds(parsed.templates,'登録ボタン',true);
       loadedRaw.set(STORAGE_KEY,raw);
       return parsed;
     } catch (err) { console.error('データの読込失敗',err); return {events:[],templates:DEFAULT_TEMPLATES.map(x=>({...x}))}; }
@@ -173,6 +186,7 @@
           updatedAt:typeof x.updatedAt==='string'?x.updatedAt:''
         }));
       if(parsed.length!==data.records.length||data.records.some(r=>r.body.length>10000||r.title.length>80))throw Error('一部の記録を読み込めません');
+      checkIds(parsed,'日記',true);
       loadedRaw.set(RECORDS_KEY,raw);
       return parsed;
     }catch(err){console.error('記録の読み込みに失敗',err);return [];}
@@ -566,7 +580,14 @@
     recordColor=id;
     setColorPalette(refs.recordPalette,recordColor,chooseRecordColor);
   }
-  function closeRecordDay(){
+  const recordDraft=()=>JSON.stringify([refs.recordTitle.value,refs.recordBody.value,recordColor]);
+  let initialDraft='';
+  function discardRecord(){
+    return refs.recordForm.classList.contains('hidden')||initialDraft===recordDraft()||
+      confirm('保存していない日記の変更を破棄しますか？');
+  }
+  function closeRecordDay(saved=false){
+    if(!saved&&!discardRecord())return;
     leaveRecordComposer();
     hideOverlay(refs.recordOverlay);
     editingRecordId=null;
@@ -619,6 +640,7 @@
   refs.recordBody.addEventListener('focus',enterRecordComposer);
   el('recordComposeBack').addEventListener('click',leaveRecordComposer);
   function readRecord(id){
+    if(!discardRecord())return;
     leaveRecordComposer();
     const item=records.find(r=>r.id===id);if(!item)return;
     readingRecordId=id;editingRecordId=null;
@@ -642,6 +664,7 @@
     refs.deleteRecordBtn.classList.add('hidden');
     refs.cancelRecordEditBtn.classList.add('hidden');
     chooseRecordColor(recordColor);
+    initialDraft=recordDraft();
   }
   function renderRecordDay(){
     refs.recordHeading.textContent=japaneseDate(selectedDate);
@@ -684,6 +707,7 @@
     refs.recordTitle.value=item.title;
     refs.recordBody.value=item.body;
     chooseRecordColor(item.color);
+    initialDraft=recordDraft();
     refs.recordFormHeading.textContent='記録を編集';
     refs.saveRecordBtn.textContent='変更を保存';
     refs.deleteRecordBtn.classList.remove('hidden');
@@ -762,7 +786,7 @@
     }
     if(!saveRecords()){records=oldRecords;return;}
     refreshRecordDisplay(selectedDate);
-    closeRecordDay();
+    closeRecordDay(true);
     notify(editing?'記録を更新しました':'記録を保存しました');
   });
   refs.deleteRecordBtn.addEventListener('click',()=>{
@@ -773,10 +797,10 @@
     records=records.filter(r=>r.id!==item.id);
     if(!saveRecords()){records=before;return;}
     refreshRecordDisplay(item.date);
-    closeRecordDay();
+    closeRecordDay(true);
     notify('記録を削除しました');
   });
-  refs.cancelRecordEditBtn.addEventListener('click',resetRecordForm);
+  refs.cancelRecordEditBtn.addEventListener('click',()=>{if(discardRecord())resetRecordForm();});
   function resetTemplateForm() {
     editingTemplateId=null;refs.templateForm.reset();refs.templateTitle.value='';
     refs.saveTemplateBtn.textContent='ボタンを追加';refs.cancelTemplateBtn.classList.add('hidden');chooseTemplateColor(templateColor);
@@ -924,6 +948,9 @@
       if(hasRecords&&!v.records.every(x=>x&&typeof x.id==='string'&&isRealDate(x.date)&&
         typeof x.title==='string'&&safeTrim(x.title)&&safeTrim(x.title).length<=80&&
         typeof x.body==='string'&&x.body.length<=10000))throw Error('記録データに不正な値があります');
+      checkIds(v.events,'予定');
+      checkIds(v.templates,'登録ボタン');
+      if(hasRecords)checkIds(v.records,'日記');
       if(hasMarket){
         if(!window.MarketArchive)throw Error('終値履歴機能が読み込まれていません');
         window.MarketArchive.validateAll(v.marketEntries);

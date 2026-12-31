@@ -1,8 +1,8 @@
 // 起動を高速化: キャッシュ済みの静的ファイルを通信待ちなしで表示する。
 // HTMLなど非バージョン固定の資産は背後で再検証して次の起動に反映。
 // 祝日・競馬のJSONは毎回サーバーで確認し、オフライン時のみ保存版を利用する。
-const CACHE='nagame-calendar-static-v35-analysis';
-const ASSETS=['./','./index.html','./styles.css?v=20261231-analysis','./app.js?v=20261231-analysis','./trades.js?v=20261231-analysis','./data/symbols.json','./market.js?v=20261231-analysis','./holidays.js?v=20261208-official-revision','./races.js?v=20261208-official-revision','./data/holidays.json','./data/races.json','./manifest.webmanifest','./icon-warm-192.png','./icon-warm-512.png'];
+const CACHE='nagame-calendar-static-v36-guard';
+const ASSETS=['./','./index.html','./styles.css?v=20261231-guard','./app.js?v=20261231-guard','./trades.js?v=20261231-guard','./data/symbols.json','./market.js?v=20261231-guard','./holidays.js?v=20261208-official-revision','./races.js?v=20261208-official-revision','./data/holidays.json','./data/races.json','./manifest.webmanifest','./icon-warm-192.png','./icon-warm-512.png'];
 const paths=new Set(ASSETS.map(asset=>new URL(asset,self.registration.scope).pathname));
 const JSON_PATHS=new Set(['./data/symbols.json','./data/holidays.json','./data/races.json'].map(asset=>new URL(asset,self.registration.scope).pathname));
 const REVALIDATE_PATHS=new Set(['./','./index.html','./holidays.js','./races.js','./manifest.webmanifest'].map(asset=>new URL(asset,self.registration.scope).pathname));
