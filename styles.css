@@ -1522,16 +1522,6 @@ button:focus-visible,input:focus-visible,select:focus-visible {
   scroll-padding:16px;
   padding-bottom:calc(32px + env(safe-area-inset-bottom));
 }
-/* キーボード操作中は外側のリストを固定。本文は引き続き内部スクロール可能。 */
-#recordOverlay.record-body-typing .day-sheet-body {
-  overflow-y:hidden;
-  overscroll-behavior-y:none;
-  scroll-behavior:auto;
-}
-#recordOverlay.record-body-typing #recordBody {
-  overflow-y:auto;
-  touch-action:pan-y;
-}
 #recordTitle {
   height:56px;
   font-size:18px;
@@ -1577,3 +1567,68 @@ button:focus-visible,input:focus-visible,select:focus-visible {
 .settings-switch .race-toggle-state{font-size:12px;font-weight:700;min-width:32px;text-align:center;color:var(--muted);}
 .settings-switch .race-toggle-state::after{content:'OFF';}
 .settings-switch input:checked+.race-toggle-state::after{content:'ON';color:var(--primary);}
+
+
+/* 日記の入力時だけ全画面にし、キーボードの上の領域を本文に使う。 */
+body.record-composing .app {visibility:hidden}
+#recordOverlay.record-composing {
+  background:#fff;
+  padding-top:0;
+}
+#recordOverlay.record-composing > .sheet {
+  width:100%;
+  max-width:none;
+  border-radius:0;
+  box-shadow:none;
+  padding-top:env(safe-area-inset-top);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+#recordOverlay.record-composing .shade,
+#recordOverlay.record-composing .sheet-grab,
+#recordOverlay.record-composing [data-close="record"],
+#recordOverlay.record-composing .market-day-section,
+#recordOverlay.record-composing #existingRecordsWrap,
+#recordOverlay.record-composing #recordReader,
+#recordOverlay.record-composing #recordFormHeading,
+#recordOverlay.record-composing #saveRecordBtn {display:none}
+#recordOverlay.record-composing .sheet-header {
+  align-items:center;
+  padding:8px max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));
+  border-bottom:1px solid var(--line);
+}
+.record-compose-actions {display:flex;gap:8px;flex-shrink:0}
+.record-compose-actions button {min-height:44px;width:auto;padding:8px 14px;font-size:15px;white-space:nowrap}
+#recordOverlay.record-composing .day-sheet-body {
+  padding:12px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));
+  scroll-padding:8px;
+}
+#recordOverlay.record-composing #recordForm {
+  min-height:100%;
+  height:100%;
+  display:flex;
+  flex-direction:column;
+}
+#recordOverlay.record-composing #recordForm > :not(#recordBody) {flex-shrink:0}
+#recordOverlay.record-composing #recordTitle {height:44px;padding:8px 12px}
+#recordOverlay.record-composing #recordBody {
+  flex:1 1 0;
+  height:auto;
+  min-height:100px;
+  padding:10px 12px;
+  scroll-margin:0;
+}
+#recordOverlay.record-composing .record-body-label {margin-top:8px}
+#recordOverlay.record-composing .form-actions {margin-top:0}
+#recordOverlay.record-composing.record-compact .sheet {
+  padding-bottom:0;
+}
+#recordOverlay.record-composing.record-compact .sheet-header {padding-top:4px;padding-bottom:4px}
+#recordOverlay.record-composing.record-compact .sheet-eyebrow {display:none}
+#recordOverlay.record-composing.record-compact .day-sheet-body {padding-top:6px;padding-bottom:6px}
+#recordOverlay.record-composing.record-compact #recordForm > .form-group,
+#recordOverlay.record-composing.record-compact #recordForm > .form-actions {display:none}
+
+body.record-composing .toast {
+  top:calc(var(--record-viewport-top,0px) + env(safe-area-inset-top) + 60px);
+  bottom:auto;
+}

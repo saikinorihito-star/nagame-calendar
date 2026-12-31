@@ -515,15 +515,14 @@
     setColorPalette(refs.recordPalette,recordColor,chooseRecordColor);
   }
   function closeRecordDay(){
-    releaseRecordBodyScrollLock();
+    leaveRecordComposer();
     hideOverlay(refs.recordOverlay);
     editingRecordId=null;
   }
   let readingRecordId=null;
   const recordScroll=refs.recordOverlay.querySelector('.day-sheet-body');
-  // キーボード表示で可視領域が変わるときだけシートの高さを調整する。
-  // visualViewportのscrollイベントでは再配置せず、入力中の上下の揺れを防ぐ。
   let recordViewportFrame=0;
+  let recordScrollBeforeComposer=0;
   function syncRecordViewport(){
     if(recordViewportFrame)return;
     recordViewportFrame=requestAnimationFrame(()=>{
@@ -533,43 +532,42 @@
       const top=Math.round(viewport?viewport.offsetTop:0);
       if(height>0)refs.recordOverlay.style.setProperty('--record-viewport-height',height+'px');
       refs.recordOverlay.style.setProperty('--record-viewport-top',top+'px');
+      document.body.style.setProperty('--record-viewport-top',top+'px');
+      refs.recordOverlay.classList.toggle('record-compact',height<500);
     });
   }
   window.visualViewport?.addEventListener('resize',syncRecordViewport);
+  window.visualViewport?.addEventListener('scroll',()=>{
+    if(refs.recordOverlay.classList.contains('record-composing'))syncRecordViewport();
+  });
   window.addEventListener('resize',syncRecordViewport);
 
-  // iOSの日本語変換中、Safariがキャレットを表示するために
-  // textareaの親スクロールを動かすことがある。編集中は親の位置を固定する。
-  // 入力欄自身のscrollTopは触らず、長文編集・候補変換を妨げない。
-  let lockedRecordScrollTop=null;
-  function keepRecordScrollLocked(){
-    if(lockedRecordScrollTop===null)return;
-    if(recordScroll.scrollTop!==lockedRecordScrollTop){
-      recordScroll.scrollTop=lockedRecordScrollTop;
-    }
+  // 同じ入力要素を全画面化する。本文の複製やIME入力中のDOM移動は行わない。
+  function enterRecordComposer(){
+    if(refs.recordOverlay.classList.contains('hidden')||
+       refs.recordForm.classList.contains('hidden')||
+       refs.recordOverlay.classList.contains('record-composing'))return;
+    recordScrollBeforeComposer=recordScroll.scrollTop;
+    refs.recordOverlay.classList.add('record-composing');
+    document.body.classList.add('record-composing');
+    el('recordComposeActions').classList.remove('hidden');
+    recordScroll.scrollTop=0;
+    syncRecordViewport();
   }
-  function lockRecordBodyScroll(){
-    if(refs.recordOverlay.classList.contains('hidden'))return;
-    if(lockedRecordScrollTop!==null)return;
-    // フォーカス開始時、入力欄の上端が見出しに隠れない位置へ一度だけ寄せる。
-    // 以降は日本語IMEで文字が変わっても親のスクロール位置を変更しない。
-    const viewTop=recordScroll.getBoundingClientRect().top+12;
-    const fieldTop=refs.recordBody.getBoundingClientRect().top;
-    if(fieldTop<viewTop){
-      recordScroll.scrollTop=Math.max(0,recordScroll.scrollTop-(viewTop-fieldTop));
-    }
-    lockedRecordScrollTop=recordScroll.scrollTop;
-    refs.recordOverlay.classList.add('record-body-typing');
+  function leaveRecordComposer(){
+    if(!refs.recordOverlay.classList.contains('record-composing'))return;
+    if(refs.recordForm.contains(document.activeElement))document.activeElement.blur();
+    refs.recordOverlay.classList.remove('record-composing');
+    document.body.classList.remove('record-composing');
+    el('recordComposeActions').classList.add('hidden');
+    recordScroll.scrollTop=recordScrollBeforeComposer;
+    syncRecordViewport();
   }
-  function releaseRecordBodyScrollLock(){
-    lockedRecordScrollTop=null;
-    refs.recordOverlay.classList.remove('record-body-typing');
-  }
-  refs.recordBody.addEventListener('focus',lockRecordBodyScroll);
-  refs.recordBody.addEventListener('blur',releaseRecordBodyScrollLock);
-  recordScroll.addEventListener('scroll',keepRecordScrollLocked,{passive:true});
+  refs.recordTitle.addEventListener('focus',enterRecordComposer);
+  refs.recordBody.addEventListener('focus',enterRecordComposer);
+  el('recordComposeBack').addEventListener('click',leaveRecordComposer);
   function readRecord(id){
-    releaseRecordBodyScrollLock();
+    leaveRecordComposer();
     const item=records.find(r=>r.id===id);if(!item)return;
     readingRecordId=id;editingRecordId=null;
     refs.recordForm.classList.add('hidden');el('recordReader').classList.remove('hidden');
@@ -580,7 +578,7 @@
   el('recordReadEditBottom').addEventListener('click',()=>editRecord(readingRecordId));
   el('recordReadNew').addEventListener('click',()=>{resetRecordForm();refs.recordTitle.focus();});
   function resetRecordForm(){
-    releaseRecordBodyScrollLock();
+    leaveRecordComposer();
     readingRecordId=null;
     el('recordReader').classList.add('hidden');refs.recordForm.classList.remove('hidden');
     editingRecordId=null;
@@ -640,7 +638,6 @@
     refs.deleteRecordBtn.classList.remove('hidden');
     refs.cancelRecordEditBtn.classList.remove('hidden');
     refs.recordTitle.focus({preventScroll:true});
-    refs.recordTitle.scrollIntoView({block:'center'});
   }
   function refreshRecordDisplay(key){
     refreshMonth(key.slice(0,7));
@@ -952,8 +949,11 @@
     if(type==='day')closeDay();else if(type==='record')closeRecordDay();else if(type==='settings')hideOverlay(refs.settingsOverlay);else if(type==='jump')hideOverlay(refs.jumpOverlay);
   }));
   document.addEventListener('keydown',e=>{
-    if(e.key!=='Escape')return;
-    if(!refs.recordOverlay.classList.contains('hidden'))closeRecordDay();
+    if(e.key!=='Escape'||e.isComposing||e.keyCode===229)return;
+    if(!refs.recordOverlay.classList.contains('hidden')){
+      if(refs.recordOverlay.classList.contains('record-composing'))leaveRecordComposer();
+      else closeRecordDay();
+    }
     else if(!refs.dayOverlay.classList.contains('hidden'))closeDay();
     else if(!refs.settingsOverlay.classList.contains('hidden'))hideOverlay(refs.settingsOverlay);
     else if(!refs.jumpOverlay.classList.contains('hidden'))hideOverlay(refs.jumpOverlay);
