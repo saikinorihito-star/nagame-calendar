@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest?v=20261112-warm-icon">
   <link rel="apple-touch-icon" href="./icon-warm-192.png">
   <link rel="icon" href="./icon-warm-192.png">
-  <link rel="stylesheet" href="./styles.css?v=20261231-center">
+  <link rel="stylesheet" href="./styles.css?v=20261231-profit">
   <title>ながめるカレンダー</title>
 </head>
 <body>
@@ -40,11 +40,12 @@
         </div>
         <div class="view-segment hidden" id="recordViewSwitch" role="group" aria-label="日記の表示方法">
           <button class="view-choice active" id="calendarViewBtn" type="button" aria-pressed="true">カレンダー</button>
+          <button class="view-choice hidden" id="profitViewBtn" type="button" aria-pressed="false">収支カレンダー</button>
           <button class="view-choice" id="titleViewBtn" type="button" aria-pressed="false">タイトル別</button>
         </div>
       </nav>
       <div class="market-quick-links hidden" id="marketQuickLinks" role="group" aria-label="3指数の終値履歴">
-        <span class="market-quick-label">3指数の終値</span>
+        <button class="market-index-link" id="marketDayBtn" type="button">株価指数</button>
         <button class="market-index-link" id="marketPasteBtn" type="button">コピーから登録</button>
         <button class="market-index-link" id="marketHistoryBtn" type="button">終値履歴</button>
       </div>
@@ -110,6 +111,43 @@
         </div>
       </div>
       <div class="day-sheet-body">
+        <div id="existingRecordsWrap" class="existing-wrap hidden">
+          <div class="section-heading">この日の記録</div>
+          <div id="existingRecords" class="existing-events"></div>
+        </div>
+        <article id="recordReader" class="hidden" aria-labelledby="recordReadTitle">
+          <div class="record-reader-actions"><button id="recordReadEdit" type="button" class="secondary-btn">この記録を編集</button><button id="recordReadNew" type="button" class="ghost-btn">新しい記録を書く</button></div>
+          <h3 id="recordReadTitle" tabindex="-1"></h3>
+          <div id="recordReadBody"></div>
+          <button id="recordReadEditBottom" type="button" class="secondary-btn">この記録を編集</button>
+        </article>
+        <form id="recordForm" autocomplete="off">
+          <div class="section-heading" id="recordFormHeading">新しい記録を入力</div>
+          <label class="small-label" for="recordTitle">タイトル</label>
+          <input id="recordTitle" class="text-input" type="text" maxlength="80" placeholder="例：読書、買い物、今日の出来事" required>
+          <label class="small-label record-body-label" for="recordBody">本文</label>
+          <textarea id="recordBody" class="record-body-input" maxlength="10000" rows="6" placeholder="自由に記録を書いてください"></textarea>
+          <div class="form-group"><div class="small-label">色</div><div class="palette" id="recordPalette" role="group" aria-label="記録の色"></div></div>
+          <div class="form-actions">
+            <button class="save-btn" id="saveRecordBtn" type="submit">記録を保存</button>
+            <button class="delete-btn hidden" id="deleteRecordBtn" type="button">この記録を削除</button>
+            <button class="ghost-btn hidden" id="cancelRecordEditBtn" type="button">編集をやめる</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <div class="overlay hidden" id="marketDayOverlay" role="presentation">
+    <div class="shade" data-market-day-close></div>
+    <section class="sheet market-history-sheet" role="dialog" aria-modal="true" aria-labelledby="marketDayHeading">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div><h2 id="marketDayHeading">株価指数</h2></div>
+        <button type="button" class="close-btn" data-market-day-close aria-label="閉じる">×</button>
+      </div>
+      <div class="market-history-body">
+        <label class="market-date-picker" for="marketDayDate">日付 <input id="marketDayDate" type="date" class="time-input" required></label>
         <section class="market-day-section" aria-label="この日の株価指数終値">
           <div class="market-section-head">
             <strong>保存した3指数の終値</strong>
@@ -152,29 +190,6 @@
             <p class="market-hint">入力の参考：<a href="https://indexes.nikkei.co.jp/nkave/statistics" target="_blank" rel="noopener noreferrer">日経平均（日経公式）</a> ／ <a href="https://www.jpx.co.jp/markets/indices/realvalues/" target="_blank" rel="noopener noreferrer">TOPIX・グロース250（JPX）</a>。公式サイトの掲載内容・利用条件をご確認ください。</p>
           </form>
         </section>
-        <div id="existingRecordsWrap" class="existing-wrap hidden">
-          <div class="section-heading">この日の記録</div>
-          <div id="existingRecords" class="existing-events"></div>
-        </div>
-        <article id="recordReader" class="hidden" aria-labelledby="recordReadTitle">
-          <div class="record-reader-actions"><button id="recordReadEdit" type="button" class="secondary-btn">この記録を編集</button><button id="recordReadNew" type="button" class="ghost-btn">新しい記録を書く</button></div>
-          <h3 id="recordReadTitle" tabindex="-1"></h3>
-          <div id="recordReadBody"></div>
-          <button id="recordReadEditBottom" type="button" class="secondary-btn">この記録を編集</button>
-        </article>
-        <form id="recordForm" autocomplete="off">
-          <div class="section-heading" id="recordFormHeading">新しい記録を入力</div>
-          <label class="small-label" for="recordTitle">タイトル</label>
-          <input id="recordTitle" class="text-input" type="text" maxlength="80" placeholder="例：読書、買い物、今日の出来事" required>
-          <label class="small-label record-body-label" for="recordBody">本文</label>
-          <textarea id="recordBody" class="record-body-input" maxlength="10000" rows="6" placeholder="自由に記録を書いてください"></textarea>
-          <div class="form-group"><div class="small-label">色</div><div class="palette" id="recordPalette" role="group" aria-label="記録の色"></div></div>
-          <div class="form-actions">
-            <button class="save-btn" id="saveRecordBtn" type="submit">記録を保存</button>
-            <button class="delete-btn hidden" id="deleteRecordBtn" type="button">この記録を削除</button>
-            <button class="ghost-btn hidden" id="cancelRecordEditBtn" type="button">編集をやめる</button>
-          </div>
-        </form>
       </div>
     </section>
   </div>
@@ -236,7 +251,7 @@
         <button type="button" class="secondary-btn refresh-data" id="refreshDataBtn">今すぐ日程を確認</button>
         <p class="notice">通信できない場合は、保存済みの日程を使用します。未公表の日付は推測して表示しません。自動更新には付属のGitHub Actions設定が必要です。</p>
         <p class="notice">公式資料：<a href="https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html" target="_blank" rel="noopener">内閣府（祝日）</a>／<a href="https://www.jra.go.jp/datafile/seiseki/replay/2026/g1.html" target="_blank" rel="noopener">JRA（中央GⅠ）</a>／<a href="https://www.jra.go.jp/datafile/seiseki/replay/jyusyo.html" target="_blank" rel="noopener">JRA（全重賞）</a>／<a href="https://www.keiba.go.jp/dirtgraderace/2026/rating/prerating/index.html" target="_blank" rel="noopener">地方競馬（GⅠ・JpnⅠ）</a></p>
-        <div class="settings-footer">ながめるカレンダー　v3.7</div>
+        <div class="settings-footer">ながめるカレンダー　v3.8</div>
       </div>
     </section>
   </div>
@@ -278,8 +293,8 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"><span id="toastText"></span><button id="undoBtn" class="undo-btn hidden" type="button">取り消す</button></div>
   <script src="./holidays.js?v=20261208-official-revision"></script>
   <script src="./races.js?v=20261208-official-revision"></script>
-  <script src="./trades.js?v=20261231-center"></script>
-  <script src="./app.js?v=20261231-center"></script>
-  <script src="./market.js?v=20261231-storage"></script>
+  <script src="./trades.js?v=20261231-profit"></script>
+  <script src="./app.js?v=20261231-profit"></script>
+  <script src="./market.js?v=20261231-profit"></script>
 </body>
 </html>

@@ -135,6 +135,7 @@
   function showForDate(date){
     if(!realDate(date))return;
     chosenDate=date;
+    el('marketDayDate').value=date;
     el('marketForm').classList.add('hidden');
     el('marketDailyValues').replaceChildren(cards(records.get(date)));
     const existing=records.get(date);
@@ -192,7 +193,7 @@
     const dates=[...records.keys()].sort().reverse();
     if(!dates.length){
       const empty=document.createElement('p');empty.className='market-history-empty';
-      empty.textContent='終値はまだ登録されていません。記録カレンダーの日付をタップし、終値を入力してください。';
+      empty.textContent='終値はまだ登録されていません。株日記の「株価指数」から日付を選び、終値を入力してください。';
       list.append(empty);return;
     }
     for(const date of dates){
@@ -202,7 +203,7 @@
       button.append(head,cards(records.get(date)));
       button.addEventListener('click',()=>{
         closeHistory();
-        window.openCalendarRecordDate?.(date);
+        openDayOverlay(date);
       });
       list.append(button);
     }
@@ -224,7 +225,9 @@
   el('marketHistoryCloseBtn').addEventListener('click',closeHistory);
   document.querySelectorAll('[data-market-close]').forEach(node=>node.addEventListener('click',closeHistory));
   document.addEventListener('keydown',event=>{
-    if(event.key==='Escape'&&!el('marketHistoryOverlay').classList.contains('hidden'))closeHistory();
+    if(event.key!=='Escape'||event.isComposing||event.keyCode===229)return;
+    if(!el('marketDayOverlay').classList.contains('hidden'))closeDayOverlay();
+    else if(!el('marketHistoryOverlay').classList.contains('hidden'))closeHistory();
   });
   function parseCsv(text){
     const lines=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim().split('\n');
@@ -615,6 +618,24 @@
       void syncMarket(!records.has(date)&&!syncRunning&&Date.now()-lastSyncAttempt>15000).finally(refreshDailyStatus);
     }
   };
+  function openDayOverlay(date){
+    if(!realDate(date))return;
+    openMarketDate(date);
+    el('marketDayOverlay').classList.remove('hidden');
+    document.body.style.overflow='hidden';
+    el('marketDayOverlay').querySelector('.market-history-body').scrollTop=0;
+  }
+  function closeDayOverlay(){
+    el('marketDayOverlay').classList.add('hidden');
+    document.body.style.overflow='';
+  }
+  el('marketDayBtn').addEventListener('click',()=>openDayOverlay(recentFinishedSession()));
+  document.querySelectorAll('[data-market-day-close]').forEach(node=>node.addEventListener('click',closeDayOverlay));
+  el('marketDayDate').addEventListener('change',()=>{
+    const date=el('marketDayDate').value;
+    if(realDate(date))openMarketDate(date);
+    else el('marketDayDate').value=chosenDate;
+  });
   window.addEventListener('pageshow',()=>{void syncMarket(true).finally(refreshDailyStatus);});
   window.addEventListener('focus',()=>{void resumeSync().finally(refreshDailyStatus);});
   window.MarketArchive={requireCurrent,showForDate:openMarketDate,getAll:snapshot,replaceAll,validateAll};

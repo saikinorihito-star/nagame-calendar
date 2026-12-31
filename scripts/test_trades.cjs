@@ -12,7 +12,29 @@ const submit='#tradeDialog .save-btn';
 await p.route("**/*",r=>{const url=new URL(r.request().url());if(url.hostname!=="127.0.0.1")return r.abort(); const path=url.pathname==="/"?"index.html":"."+url.pathname;return fs.existsSync(path)?r.fulfill({path}):r.fulfill({status:404,body:""});});
 await p.goto('http://127.0.0.1:8135');
 await p.evaluate(()=>{localStorage.setItem('nagame-calendar-records-v1',JSON.stringify({version:1,records:[{id:'old',title:'普通の日記',date:'2026-12-31',body:'本文',color:'blue'}]}))});
-await p.reload();await click('#showTradesBtn');await click('#quickAddBtn');
+await p.evaluate(()=>localStorage.setItem('nagame-market-closes-v1',JSON.stringify({version:1,entries:[{date:'2026-12-30',nikkei:50000,nikkeiChange:100,topix:3000,topixChange:10,growth250:700,growth250Change:5}]})));
+await p.reload();
+const marketBefore=await p.evaluate(()=>localStorage.getItem('nagame-market-closes-v1'));
+await click('#showRecordsBtn');
+assert(!await l('#marketQuickLinks').isVisible());assert(!await l('#profitViewBtn').isVisible());
+await click('[data-date="2026-12-31"]');
+assert.equal(await l('#recordOverlay .market-day-section').count(),0);
+await click('#recordOverlay [data-close="record"].close-btn');
+await click('#showTradesBtn');
+assert(await l('#marketQuickLinks').isVisible());
+await click('#marketDayBtn');assert(await l('#marketDayOverlay').isVisible());
+assert.equal(await l('#marketDayDate').inputValue(),'2026-12-30');
+assert((await txt('#marketDailyValues')).includes('50,000.00'));
+await fill('#marketDayDate','2026-12-29');assert((await txt('#marketDateStatus')).includes('未登録'));
+await click('#marketDayOverlay .close-btn');
+await click('#marketHistoryBtn');await l('.market-history-entry').first().click();
+assert(await l('#marketDayOverlay').isVisible());assert(!await l('#recordOverlay').isVisible());
+assert.equal(await l('#marketDayDate').inputValue(),'2026-12-30');
+await click('#marketDayOverlay .close-btn');
+assert.equal(await p.evaluate(()=>localStorage.getItem('nagame-market-closes-v1')),marketBefore);
+assert(await l('#tradePanel').isVisible());
+console.log('market moved, history and stored data preserved');
+await click('#quickAddBtn');
 // Mimic the visible height when a software keyboard is shown.
 for(const width of [320,393,402,1280]){
  await p.setViewportSize({width,height:340});
@@ -76,7 +98,21 @@ await l('#tradePeriod').selectOption('');await l('#tradeSideFilter').selectOptio
 await fill('#tradeQuery','７２０３');assert.equal(await l('.trade-row').count(),2);
 const download=async s=>{const [d]=await Promise.all([p.waitForEvent('download'),click(s)]);return fs.readFileSync(await d.path(),'utf8')};
 const csv=await download('#tradeCSV');assert(csv.includes('トヨタ自動車')&&csv.includes('""内容""')&&!csv.includes('285A'));
-await fill('#tradeQuery','');await click('#calendarViewBtn');
+await fill('#tradeQuery','');await click('#profitViewBtn');
+assert.equal(await txt('[data-date="2026-12-31"] .profit-day-value'),'+120,000');
+assert.equal(await txt('[data-date="2026-12-31"] .profit-day-pending'),'一部未確定');
+assert((await txt('#month-2026-12 .profit-month-summary')).includes('+120,000円'));
+assert((await txt('#month-2026-12 .profit-month-summary')).includes('未確定 1件'));
+assert.equal(await txt('[data-date="2026-11-10"] .profit-day-value'),'-35,000');
+assert.equal(await l('[data-date="2026-12-30"] .profit-day-value').count(),0);
+for(const width of [320,393,402,1280]){
+ await p.setViewportSize({width,height:852});
+ assert(await l('#month-2026-12').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+ assert(await l('#recordViewSwitch').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+}
+await p.setViewportSize({width:393,height:852});
+await click('[data-date="2026-12-31"]');assert.equal(await txt('#tradeHeading'),'売買を編集');await click('#tradeCancel');
+await click('#calendarViewBtn');
 assert.equal(await l('[data-date="2026-12-31"] .record-pill').count(),2);
 await click('[data-date="2026-12-31"]');assert.equal(await l('#tradeDayList button').count(),3);
 await l('#tradeDayList button').nth(1).click();await fill('#tradeReason','更新');await click(submit);assert.equal((await read()).length,4);
@@ -134,5 +170,20 @@ for(const width of [320,393,402,1280]){
  assert(rect.height>=240 && rect.y+rect.height<=341);
  await click('#tradeCancel');assert.equal(await l('#tradeReason').inputValue(),'日本語と長文の確認'.repeat(120));
 }
+// An isolated test data set: multiple gains/losses, zero and pending-only days.
+await p.evaluate(t=>{
+ const cases=[['2026-12-01',15000],['2026-12-01',-4000],['2026-12-02',0],['2026-12-03',null],['2026-12-04',-7000]];
+ localStorage.setItem('nagame-trades-v1',JSON.stringify({version:1,trades:cases.map(([date,profit],i)=>({...t,id:'fixture-'+i,date,profit}))}));
+},backup.trades[0]);
+await p.setViewportSize({width:393,height:852});await p.reload();
+await click('#showTradesBtn');await click('#profitViewBtn');
+assert.equal(await txt('[data-date="2026-12-01"] .profit-day-value'),'+11,000');
+assert.equal(await txt('[data-date="2026-12-02"] .profit-day-value'),'0');
+assert.equal(await txt('[data-date="2026-12-03"] .profit-day-pending'),'未確定');
+assert.equal(await l('[data-date="2026-12-03"] .profit-day-value').count(),0);
+assert.equal(await txt('[data-date="2026-12-04"] .profit-day-value'),'-7,000');
+assert((await txt('#month-2026-12 .profit-month-summary')).includes('+4,000円'));
+assert((await txt('#month-2026-12 .profit-month-summary')).includes('確定 4件'));
+console.log('profit calendar totals, zero and pending days ok');
 assert.deepEqual(errors,[]);console.log('PASS');await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});

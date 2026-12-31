@@ -184,7 +184,7 @@
   let lastRecordMonth=monthKey(TODAY());
   const trades=window.createTradeDiary({dateKey,isRealDate,makeId,notify,refresh(){
     if(recordView==='titles')trades.render();
-    else buildCalendar();
+    else {const mk=displayedMonth();buildCalendar();scrollToMonth(mk,'instant');}
   }});
   function openForMode(key){
     if(screenMode==='trades')trades.open(key);
@@ -233,6 +233,13 @@
     return node;
   }
 
+  const profitText=n=>(n>0?'+':'')+n.toLocaleString('ja-JP');
+  const profitClass=n=>n>0?'profit-positive':n<0?'profit-negative':'profit-zero';
+  function summarizeProfit(entries){
+    let total=0,confirmed=0;
+    for(const t of entries){if(t.profit!==null){total+=t.profit;confirmed++;}}
+    return {total,confirmed,pending:entries.length-confirmed};
+  }
   function renderMonth(date) {
     const y=date.getFullYear(),mo=date.getMonth(),mk=monthKey(date);
     const startDay=new Date(y,mo,1).getDay();
@@ -241,6 +248,7 @@
     const monthItems=screenMode==='plans'
       ?state.events.filter(e=>e.date.startsWith(mk+'-'))
       :screenMode==='trades'?trades.month(mk):records.filter(r=>r.date.startsWith(mk+'-'));
+    const profitMode=screenMode==='trades'&&recordView==='profit';
     const byDay=new Map();
     for(const item of monthItems){if(!byDay.has(item.date))byDay.set(item.date,[]);byDay.get(item.date).push(item);}
     for(const list of byDay.values())list.sort(screenMode==='plans'?eventSort:recordSort);
@@ -248,6 +256,14 @@
     const top=make('div','month-top');const left=make('div');
     left.append(make('span','month-name',`${mo+1}月`),make('span','month-year',`${y}年`));
     top.append(left,make('span','month-count',`${monthItems.length}件の${screenMode==='plans'?'予定':screenMode==='trades'?'売買':'日記'}`));section.append(top);
+    if(profitMode){
+      const {total,confirmed,pending}=summarizeProfit(monthItems);
+      const summary=make('div','profit-month-summary');
+      const amount=make('strong',confirmed?profitClass(total):'profit-zero',confirmed?profitText(total)+'円':'—');
+      summary.append(make('span','','月間確定収支'),amount,
+        make('span','profit-month-count','確定 '+confirmed+'件'+(pending?' ／ 未確定 '+pending+'件':'')));
+      section.append(summary);
+    }
     const week=make('div','weekday-grid');for(const w of '日月火水木金土')week.append(make('div','weekday',w));section.append(week);
     const grid=make('div','day-grid');
     for(let idx=0;idx<rows*7;idx++){
@@ -261,7 +277,14 @@
       btn.append(make('span','day-number',String(dayNum)));
       if(holiday)btn.append(make('span','holiday-label',holiday));
       const entries=byDay.get(key)||[];
-      if(screenMode!=='plans'){
+      if(profitMode){
+        if(entries.length){
+          const {total,confirmed,pending}=summarizeProfit(entries);
+          if(confirmed)btn.append(make('span','profit-day-value '+profitClass(total),profitText(total)));
+          if(pending)btn.append(make('span','profit-day-pending',confirmed?'一部未確定':'未確定'));
+          btn.setAttribute('aria-label',japaneseDate(key)+' '+(confirmed?'確定収支 '+profitText(total)+'円':'確定収支なし')+(pending?' 未確定 '+pending+'件':'')+' 売買'+entries.length+'件');
+        }
+      }else if(screenMode!=='plans'){
         entries.slice(0,3).forEach(record=>{
           const pill=make('span','record-pill',record.title);
           pill.style.setProperty('--event-color',colorHex(record.color));btn.append(pill);
@@ -281,7 +304,9 @@
         const allCount=entries.length+races.length;
         if(allCount>3)btn.append(make('span','event-extra',`＋${allCount-3}件`));
       }
-      btn.addEventListener('click',()=>openForMode(key));grid.append(btn);
+      btn.addEventListener('click',()=>{
+        if(profitMode)trades.open(key,trades.all().find(t=>t.date===key)||null);else openForMode(key);
+      });grid.append(btn);
     }
     section.append(grid);
     if(!Object.keys(HOLIDAYS).some(k=>k.startsWith(y+'-')))section.append(make('div','holiday-warning','この年の祝日データは未収録です'));
@@ -327,7 +352,9 @@
     el('tradePanel').classList.toggle('hidden',!stock||!list);
     el('titleViewBtn').textContent=stock?'履歴・分析':'タイトル別';
     setChoice('showTradesBtn',stock);
-    el('marketQuickLinks').classList.toggle('hidden',screenMode!=='records');
+    el('marketQuickLinks').classList.toggle('hidden',!stock);
+    el('profitViewBtn').classList.toggle('hidden',!stock);
+    refs.recordViewSwitch.classList.toggle('stock-view-switch',stock);
     refs.months.classList.toggle('hidden',list);
     el('scrollEnding').classList.toggle('hidden',list);
     el('startTip').classList.toggle('hidden',list);
@@ -337,7 +364,8 @@
     add.querySelector('.floating-add-label').textContent=stock?'売買を記録':screenMode==='records'?'今日に記録':'今日に追加';
     setChoice('showPlansBtn',screenMode==='plans');
     setChoice('showRecordsBtn',screenMode==='records');
-    setChoice('calendarViewBtn',!list);
+    setChoice('calendarViewBtn',recordView==='calendar');
+    setChoice('profitViewBtn',recordView==='profit');
     setChoice('titleViewBtn',list);
     if(list){
       refs.visibleMonth.textContent=stock?'株日記':'日記・タイトル別';
@@ -350,7 +378,7 @@
       scrollToMonth(mk,'instant');
       el('startTip').textContent=screenMode==='plans'
         ?'日付をタップすると予定を追加できます。月は上下にスクロールできます。'
-        :stock?'日付をタップして売買を記録・編集できます。':'日付をタップすると記録を書けます。タイトル別の一覧にも切り替えできます。';
+        :stock?recordView==='profit'?'金額は円。入力済みの確定収支を日別に合計します。未確定は集計外です。':'日付をタップして売買を記録・編集できます。':'日付をタップすると記録を書けます。タイトル別の一覧にも切り替えできます。';
     }
   }
   function switchMode(mode){
@@ -365,7 +393,13 @@
   el('showTradesBtn').addEventListener('click',()=>switchMode('trades'));
   el('showRecordsBtn').addEventListener('click',()=>switchMode('records'));
   el('calendarViewBtn').addEventListener('click',()=>{
-    if(screenMode!=='plans'&&recordView!=='calendar'){recordView='calendar';applyView(lastRecordMonth);}
+    if(screenMode!=='plans'&&recordView!=='calendar'){const mk=recordView==='titles'?lastRecordMonth:displayedMonth();recordView='calendar';applyView(mk);}
+  });
+  el('profitViewBtn').addEventListener('click',()=>{
+    if(screenMode==='trades'&&recordView!=='profit'){
+      const mk=recordView==='titles'?lastRecordMonth:displayedMonth();
+      recordView='profit';applyView(mk);
+    }
   });
   el('titleViewBtn').addEventListener('click',()=>{
     if(screenMode!=='plans'&&recordView!=='titles'){lastRecordMonth=displayedMonth();recordView='titles';applyView();}
@@ -630,7 +664,6 @@
     renderRecordDay();
     syncRecordViewport();
     showOverlay(refs.recordOverlay);
-    window.MarketArchive?.showForDate(key);
     if(id)readRecord(id);
     const body=refs.recordOverlay.querySelector('.day-sheet-body');
     if(body)body.scrollTop=0;
