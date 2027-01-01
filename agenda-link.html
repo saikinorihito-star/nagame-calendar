@@ -1,0 +1,102 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>予定と固定費の連携</title>
+<style>
+:root{color-scheme:dark}body{font:16px/1.65 system-ui;background:#0d191c;color:#f1f6ee;margin:0}main{max-width:30rem;margin:auto;padding:28px 20px}h1{font-size:23px}p{color:#bdcfcb}button,label{display:block;padding:12px 0}button{padding:12px 20px;border:0;border-radius:12px;background:#adf3ce;color:#0d191c;font:inherit;font-weight:700}input{width:20px;height:20px;vertical-align:middle}button:disabled{opacity:.5}strong{display:block;color:#adf3ce;margin:16px 0}small{display:block;margin-top:16px} [hidden]{display:none}
+</style></head><body><main><h1>予定と固定費の連携</h1>
+<p>このブラウザの今日から7日分を、開いた本人用ダッシュボードに表示します。連携中はこの画面を閉じず、元のタブに戻ってください。</p>
+<label><input id="cal" type="checkbox"> 予定のタイトル・日付・時刻</label>
+<label><input id="bill" type="checkbox"> 固定費の名前・更新日</label>
+<p>日記、株の売買、資産、金額、メモは渡しません。サーバーへの保存はありません。</p>
+<button id="start" disabled>選んだ項目の連携を開始</button>
+<button id="stop" hidden>連携を停止</button>
+<strong id="status" role="status">ダッシュボードから開いてください。接続できない場合は元の画面のファイル読込を利用できます。</strong>
+<small>iPhoneのホーム画面とSafariなど、保存場所が異なるアプリのデータは読み取れません。</small></main>
+<script>
+'use strict';
+const get=id=>document.getElementById(id);
+const keys={cal:'nagame-calendar-v1',bill:'fixed-cost-note-v1'};
+const day=t=>new Date(t+32400000).toISOString().slice(0,10);
+function valid(d){return typeof d==='string'&&/^[1-9]\d{3}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&day(Date.parse(d))===d}
+function renew(base,cycle,today){
+ if(base>=today)return base;
+ const y=+today.slice(0,4),m=+(cycle==='monthly'?today:base).slice(5,7);
+ function clamp(offset){
+  const d=Math.min(+base.slice(8),new Date(Date.UTC(y,m+offset,0)).getUTCDate());
+  return day(Date.UTC(y,m+offset-1,d));
+ }
+ return clamp(0)>=today?clamp(0):clamp(cycle==='monthly'?1:12);
+}
+function read(type,now){
+ try{
+  const raw=localStorage.getItem(keys[type]);
+  if(raw===null)return {error:'missing'};
+  if(raw.length>20971520)throw Error();
+  const data=JSON.parse(raw),cal=type==='cal',list=cal?data.events:data.contracts;
+  if(!Array.isArray(list)||(!cal&&data.version!==1)||list.length>(cal?100000:5000))throw Error();
+  const today=day(now),end=day(now+6*86400000),rows=[],ids=new Set();
+  for(const item of list){
+   if(typeof item.id!=='string'||!item.id.trim()||ids.has(item.id))throw Error();
+   ids.add(item.id);
+   if(!cal&&item.status==='archived')continue;
+   if(!cal&&(item.status!=='active'||!['monthly','yearly'].includes(item.cycle)||!valid(item.renewalDate)))throw Error();
+   const date=cal?item.date:renew(item.renewalDate,item.cycle,today);
+   if(!valid(date))throw Error();
+   if(date<today||date>end)continue;
+   const title=cal?item.title:item.name,time=cal?(item.time??''):'';
+   if(typeof title!=='string'||!title.trim()||title.length>(cal?80:120)||typeof time!=='string'||(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)))throw Error();
+   rows.push({title,date,time});
+  }
+  return {rows}
+ }catch{return {error:'invalid'}}
+}
+let peer=null,selected=[],timer;
+function send(kind,extra={}){
+ if(peer&&!peer.win.closed)peer.win.postMessage({kind,nonce:peer.nonce,...extra},peer.origin);
+}
+function stop(){
+ clearTimeout(timer);const previous=peer;peer=null;selected=[];
+ if(previous&&!previous.win.closed)previous.win.postMessage({kind:'agenda-end',nonce:previous.nonce},previous.origin);
+ get('stop').hidden=true;get('start').hidden=false;get('start').disabled=true;
+ get('status').textContent='連携を終了しました。このタブを閉じてください。';
+}
+function refresh(){
+ if(!selected.length)return;
+ if(!peer||peer.win.closed){stop();return}
+ const now=Date.now(),parts={};
+ for(const k of selected)parts[k]=read(k,now);
+ send('agenda-data',{now,parts});
+ get('status').textContent=selected.map(k=>(k==='cal'?'予定':'固定費')+'　'+(parts[k].rows?parts[k].rows.length+'件':parts[k].error==='missing'?'端末に保存なし':'読込不可')).join(' ／ ')+'。元のタブに戻ってください。';
+ clearTimeout(timer);timer=setTimeout(refresh,86400000-(now+32400000)%86400000+50);
+}
+async function accept(e){
+ if(window.top!==window||!window.opener||e.source!==window.opener||!e.data)return;
+ if(peer){
+  if(e.origin!==peer.origin||e.source!==peer.win||e.data.nonce!==peer.nonce)return;
+  if(e.data.kind==='agenda-stop')stop();
+  if(e.data.kind==='agenda-refresh')refresh();
+  return
+ }
+ if(e.data.kind!=='agenda-init'||!/^[-0-9a-f]{36}$/.test(e.data.nonce))return;
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(e.origin));
+ if(Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')!=='8604003f6f93d6c358026b1f691b42ca57e82756d8ef7b2d776734cb074f90a9'||peer)return;
+ peer={origin:e.origin,win:e.source,nonce:e.data.nonce};
+ get('start').disabled=false;get('status').textContent='連携する項目を選んでください。';
+ send('agenda-ready');
+}
+window.addEventListener('message',accept);
+if(window.top===window&&window.opener)window.opener.postMessage({kind:'agenda-loaded'},'*');
+get('start').onclick=()=>{
+ if(!peer)return;
+ selected=Object.keys(keys).filter(k=>get(k).checked);
+ if(!selected.length){get('status').textContent='1つ以上選んでください。';return}
+ for(const k of Object.keys(keys))get(k).disabled=true;
+ get('start').hidden=true;get('stop').hidden=false;refresh();
+};
+get('stop').onclick=stop;
+window.addEventListener('storage',e=>{if(!e.key||selected.some(k=>keys[k]===e.key))refresh()});
+window.addEventListener('pagehide',stop);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+</script></body></html>
